@@ -4,13 +4,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.example.tubespabaplikasiskormahjongyuks.ui.admin.dashboard.AdminDashboardScreen
+import com.example.tubespabaplikasiskormahjongyuks.ui.admin.login.AdminLoginScreen
 import com.example.tubespabaplikasiskormahjongyuks.ui.theme.TubesPABAplikasiSkorMahjongyuksTheme
 
 class MainActivity : ComponentActivity() {
@@ -19,29 +18,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             TubesPABAplikasiSkorMahjongyuksTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
+                // Sementara tanpa backend: login selalu sukses jika input valid.
+                var loggedIn by rememberSaveable { mutableStateOf(false) }
+                if (loggedIn) {
+                    AdminDashboardScreen(onLogout = { loggedIn = false })
+                } else {
+                    AdminLoginScreen(onLoginSuccess = { loggedIn = true })
                 }
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    TubesPABAplikasiSkorMahjongyuksTheme {
-        Greeting("Android")
     }
 }

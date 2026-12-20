@@ -2,10 +2,19 @@ package com.example.tubespabaplikasiskormahjongyuks.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+// Palet Mahjongyuks: Jade Green, White, Gold
+val JadeDeep = Color(0xFF0A4D3C)
+val Jade = Color(0xFF127A5F)
+val JadeLight = Color(0xFF3FA383)
+val JadeMist = Color(0xFFE2F0EA)
 
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+val Gold = Color(0xFFC59B27)
+val GoldDeep = Color(0xFF8A6A12)
+val GoldMist = Color(0xFFF7EDCB)
+
+val PaperWhite = Color(0xFFFBFAF5)
+val PureWhite = Color(0xFFFFFFFF)
+val InkDark = Color(0xFF14231E)
+val InkMuted = Color(0xFF5E6F68)
+val LineSoft = Color(0xFFE3E8E4)
+val ErrorRed = Color(0xFFB3261E)
