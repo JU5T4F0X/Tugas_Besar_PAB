@@ -1,5 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <style name="Theme.TubesPABAplikasiSkorMahjongyuks" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/jade</item>
+        <item name="colorOnPrimary">@color/pure_white</item>
+        <item name="colorPrimaryContainer">@color/jade_mist</item>
+        <item name="colorOnPrimaryContainer">@color/jade_deep</item>
 
-    <style name="Theme.TubesPABAplikasiSkorMahjongyuks" parent="android:Theme.Material.Light.NoActionBar" />
+        <item name="colorSecondary">@color/gold_deep</item>
+        <item name="colorOnSecondary">@color/pure_white</item>
+        <item name="colorSecondaryContainer">@color/gold_mist</item>
+        <item name="colorOnSecondaryContainer">@color/gold_deep</item>
+
+        <item name="android:colorBackground">@color/paper_white</item>
+        <item name="colorSurface">@color/pure_white</item>
+        <item name="colorOnSurface">@color/ink_dark</item>
+        <item name="colorSurfaceVariant">@color/surface_subtle</item>
+        <item name="colorOnSurfaceVariant">@color/ink_muted</item>
+        <item name="colorOutline">@color/line_soft</item>
+
+        <item name="colorError">@color/error_red</item>
+        <item name="colorErrorContainer">@color/error_mist</item>
+        <item name="colorOnErrorContainer">@color/error_red</item>
+
+        <item name="android:statusBarColor">@color/jade_deep</item>
+        <item name="android:navigationBarColor">@color/pure_white</item>
+    </style>
+
+    <style name="Widget.Mahjongyuks.BottomNavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/gold_mist</item>
+    </style>
 </resources>

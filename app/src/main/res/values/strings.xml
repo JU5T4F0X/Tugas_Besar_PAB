@@ -1,3 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Tubes PAB Aplikasi Skor Mahjongyuks</string>
+    <string name="app_name">Mahjongyuks</string>
+    <string name="nav_home">Beranda</string>
+    <string name="nav_events">Event</string>
+    <string name="nav_players">Pemain</string>
+    <string name="nav_scoring">Skor</string>
+    <string name="nav_profile">Profil</string>
 </resources>

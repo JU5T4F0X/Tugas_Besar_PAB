@@ -1,10 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="purple_200">#FFBB86FC</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="teal_700">#FF018786</color>
+    <!-- Palet Identitas Mahjongyuks: Jade Green, Warm Tile White, Antique Gold -->
+    <color name="jade_deep">#FF094234</color>
+    <color name="jade">#FF0F6B53</color>
+    <color name="jade_light">#FF2D8A70</color>
+    <color name="jade_mist">#FFE4EFEA</color>
+    <color name="jade_on_header">#FFD6ECE3</color>
+
+    <color name="gold">#FFC59B27</color>
+    <color name="gold_deep">#FF6E5207</color>
+    <color name="gold_mist">#FFF7EDCB</color>
+
+    <color name="paper_white">#FFFBFAF5</color>
+    <color name="pure_white">#FFFFFFFF</color>
+    <color name="surface_subtle">#FFF2F4EF</color>
+
+    <color name="ink_dark">#FF12211C</color>
+    <color name="ink_muted">#FF495C55</color>
+    <color name="line_soft">#FFDCE4DF</color>
+
+    <color name="error_red">#FFA62626</color>
+    <color name="error_mist">#FFFBEAEA</color>
+
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 </resources>
