@@ -26,6 +26,7 @@ interface MahjongRepository {
     val players: StateFlow<List<EventPlayer>>
     val rounds: StateFlow<List<MatchRoundScore>>
 
+    fun registerPlayer(name: String, email: String, password: String): Result<UserProfile>
     fun loginWithKeywordRule(email: String): UserProfile
     fun loginAsGuest(): UserProfile
     fun logout()
@@ -70,10 +71,12 @@ interface MahjongRepository {
 
 object InMemoryMahjongRepository : MahjongRepository {
 
+    private var nextUserId = 100L
     private var nextEventId = 4L
     private var nextPlayerId = 10L
     private var nextRoundId = 5L
     private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+    private val registeredUsersByEmail = mutableMapOf<String, UserProfile>()
 
     private val _currentUser = MutableStateFlow<UserProfile?>(null)
     override val currentUser: StateFlow<UserProfile?> = _currentUser.asStateFlow()
@@ -87,8 +90,46 @@ object InMemoryMahjongRepository : MahjongRepository {
     private val _players = MutableStateFlow(recalculateScores(seedPlayers(), _rounds.value))
     override val players: StateFlow<List<EventPlayer>> = _players.asStateFlow()
 
+    override fun registerPlayer(name: String, email: String, password: String): Result<UserProfile> {
+        val cleanName = name.trim()
+        val cleanEmail = email.trim()
+        val emailKey = cleanEmail.lowercase()
+
+        if (cleanEmail.contains("admin", ignoreCase = true)) {
+            return Result.failure(
+                IllegalArgumentException("Kata \"admin\" dicadangkan untuk sistem. Gunakan email pribadi Anda.")
+            )
+        }
+        if (registeredUsersByEmail.containsKey(emailKey)) {
+            return Result.failure(
+                IllegalArgumentException("Email $cleanEmail sudah terdaftar. Silakan masuk ke akun Anda.")
+            )
+        }
+        if (password.length < 6) {
+            return Result.failure(
+                IllegalArgumentException("Password minimal 6 karakter.")
+            )
+        }
+
+        val created = UserProfile(
+            id = nextUserId++,
+            name = cleanName,
+            email = cleanEmail,
+            role = UserRole.USER,
+            avatarUri = null,
+        )
+        registeredUsersByEmail[emailKey] = created
+        return Result.success(created)
+    }
+
     override fun loginWithKeywordRule(email: String): UserProfile {
         val trimmed = email.trim()
+        val existingRegistered = registeredUsersByEmail[trimmed.lowercase()]
+        if (existingRegistered != null) {
+            _currentUser.value = existingRegistered
+            return existingRegistered
+        }
+
         val isAdmin = trimmed.contains("admin", ignoreCase = true)
         val localPart = trimmed.substringBefore("@").replace('.', ' ').replace('_', ' ')
         val displayName = localPart.split(" ")

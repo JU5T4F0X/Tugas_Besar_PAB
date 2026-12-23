@@ -1,8 +1,10 @@
 package com.example.tubespabaplikasiskormahjongyuks
 
+import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.view.inputmethod.EditorInfo
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
@@ -11,8 +13,9 @@ import com.example.tubespabaplikasiskormahjongyuks.data.model.UserRole
 import com.example.tubespabaplikasiskormahjongyuks.databinding.ActivityMainBinding
 import com.example.tubespabaplikasiskormahjongyuks.ui.admin.AdminMainActivity
 import com.example.tubespabaplikasiskormahjongyuks.ui.auth.AuthViewModel
-import com.example.tubespabaplikasiskormahjongyuks.ui.auth.NonAdminPreviewActivity
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.example.tubespabaplikasiskormahjongyuks.ui.auth.RegisterActivity
+import com.example.tubespabaplikasiskormahjongyuks.ui.user.UserMainActivity
+import com.google.android.material.snackbar.Snackbar
 
 /**
  * Halaman Login Terpadu Mahjongyuks (1 pintu untuk Admin dan Pengguna).
@@ -22,6 +25,28 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private val authViewModel: AuthViewModel by viewModels()
+
+    private val registerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val registeredName = result.data?.getStringExtra(RegisterActivity.EXTRA_REGISTERED_NAME)
+            val registeredEmail = result.data?.getStringExtra(RegisterActivity.EXTRA_REGISTERED_EMAIL)
+
+            if (!registeredEmail.isNullOrBlank()) {
+                binding.etEmail.setText(registeredEmail)
+                binding.etPassword.text?.clear()
+                binding.etPassword.requestFocus()
+            }
+
+            val label = registeredName ?: "Pemain"
+            Snackbar.make(
+                binding.root,
+                "Akun $label berhasil dibuat. Silakan masukkan password untuk masuk.",
+                Snackbar.LENGTH_LONG,
+            ).show()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,13 +89,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnGoRegister.setOnClickListener {
-            MaterialAlertDialogBuilder(this)
-                .setTitle("Halaman Registrasi Menyusul")
-                .setMessage(
-                    "Sesuai tahapan pengerjaan saat ini, seluruh tampilan Role Admin diselesaikan lebih dulu. Halaman Register User akan dibangun pada tahap berikutnya."
-                )
-                .setPositiveButton("Mengerti", null)
-                .show()
+            registerLauncher.launch(Intent(this, RegisterActivity::class.java))
         }
     }
 
@@ -95,7 +114,7 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(this, AdminMainActivity::class.java))
             }
             UserRole.USER, UserRole.GUEST -> {
-                startActivity(Intent(this, NonAdminPreviewActivity::class.java))
+                startActivity(Intent(this, UserMainActivity::class.java))
             }
         }
     }
