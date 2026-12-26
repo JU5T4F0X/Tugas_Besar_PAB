@@ -125,7 +125,13 @@ class UserViewModel(
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = UserUiState(),
+        initialValue = UserUiState(
+            currentUser = repository.currentUser.value,
+            events = repository.events.value,
+            allPlayers = repository.players.value,
+            allRounds = repository.rounds.value,
+            dataMode = if (repository.events.value.isEmpty()) UiDataMode.LOADING else UiDataMode.NORMAL,
+        ),
     )
 
     init {

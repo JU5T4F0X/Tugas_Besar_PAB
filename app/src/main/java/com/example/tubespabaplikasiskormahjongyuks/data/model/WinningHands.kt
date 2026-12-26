@@ -15,33 +15,35 @@ enum class HandCategory(val label: String) {
 enum class WinningHand(
     val code: String,
     val label: String,
+    val shortLabel: String,
+    val hint: String?,
     val fan: Int,
     val category: HandCategory,
 ) {
     // Halaman 1: Mahjong Hands
-    CHICKEN("chicken", "Chicken Hand", 0, HandCategory.REGULAR),
-    ALL_SEQUENCES("all_sequences", "All Sequences (4 Chows)", 1, HandCategory.REGULAR),
-    DRAGON_RED("dragon_red", "Pong Naga 中", 1, HandCategory.REGULAR),
-    DRAGON_GREEN("dragon_green", "Pong Naga 發", 1, HandCategory.REGULAR),
-    DRAGON_WHITE("dragon_white", "Pong Naga Putih", 1, HandCategory.REGULAR),
-    ROUND_WIND("round_wind", "Pong Angin Ronde", 1, HandCategory.REGULAR),
-    SEAT_WIND("seat_wind", "Pong Angin Kursi", 1, HandCategory.REGULAR),
-    ALL_TRIPLETS("all_triplets", "All Triplets (4 Pongs)", 3, HandCategory.REGULAR),
-    SEMI_FLUSH("semi_flush", "Mixed / Semi Flush", 3, HandCategory.REGULAR),
-    MIXED_TERMINALS("mixed_terminals", "Mixed Terminals", 4, HandCategory.REGULAR),
-    SMALL_THREE_DRAGONS("small_three_dragons", "Small Three Dragons", 5, HandCategory.REGULAR),
-    SMALL_FOUR_WINDS("small_four_winds", "Small Four Winds", 10, HandCategory.REGULAR),
+    CHICKEN("chicken", "Chicken Hand", "Chicken Hand", "Campur, tanpa pong", 0, HandCategory.REGULAR),
+    ALL_SEQUENCES("all_sequences", "All Sequences (4 Chows)", "All Sequences", "4 Chows", 1, HandCategory.REGULAR),
+    DRAGON_RED("dragon_red", "Pong Naga 中", "Pong Naga 中", "Red Dragon", 1, HandCategory.REGULAR),
+    DRAGON_GREEN("dragon_green", "Pong Naga 發", "Pong Naga 發", "Green Dragon", 1, HandCategory.REGULAR),
+    DRAGON_WHITE("dragon_white", "Pong Naga Putih", "Pong Naga Putih", "White Dragon", 1, HandCategory.REGULAR),
+    ROUND_WIND("round_wind", "Pong Angin Ronde", "Angin Ronde", "Round Wind", 1, HandCategory.REGULAR),
+    SEAT_WIND("seat_wind", "Pong Angin Kursi", "Angin Kursi", "Seat Wind", 1, HandCategory.REGULAR),
+    ALL_TRIPLETS("all_triplets", "All Triplets (4 Pongs)", "All Triplets", "4 Pongs", 3, HandCategory.REGULAR),
+    SEMI_FLUSH("semi_flush", "Mixed / Semi Flush", "Semi Flush", "1 suit + honour", 3, HandCategory.REGULAR),
+    MIXED_TERMINALS("mixed_terminals", "Mixed Terminals", "Mixed Terminals", "1, 9 + honour", 4, HandCategory.REGULAR),
+    SMALL_THREE_DRAGONS("small_three_dragons", "Small Three Dragons", "Small 3 Dragons", "2 pong + 1 pair", 5, HandCategory.REGULAR),
+    SMALL_FOUR_WINDS("small_four_winds", "Small Four Winds", "Small 4 Winds", "3 pong + 1 pair", 10, HandCategory.REGULAR),
 
     // Halaman 2: Special Winning Hands
-    FULL_FLUSH("full_flush", "Full Colour / Full Flush", 7, HandCategory.SPECIAL),
-    BIG_THREE_DRAGONS("big_three_dragons", "3 Scholars / Big 3 Dragons", 8, HandCategory.SPECIAL),
-    ALL_CONCEALED_TRIPLETS("all_concealed_triplets", "All Concealed Triplets", 10, HandCategory.SPECIAL),
-    ALL_HONOURS("all_honours", "All Honours", 10, HandCategory.SPECIAL),
-    ALL_TERMINALS("all_terminals", "All Terminals (1 & 9)", 10, HandCategory.SPECIAL),
-    BIG_FOUR_WINDS("big_four_winds", "4 Blessings / Big 4 Winds", 10, HandCategory.SPECIAL),
-    THIRTEEN_ORPHANS("thirteen_orphans", "13 Orphans", 10, HandCategory.SPECIAL),
-    FOUR_KONGS("four_kongs", "All Quadruplets (4 Kongs)", 10, HandCategory.SPECIAL),
-    NINE_GATES("nine_gates", "Nine Gates", 10, HandCategory.SPECIAL);
+    FULL_FLUSH("full_flush", "Full Colour / Full Flush", "Full Flush", "Full Colour", 7, HandCategory.SPECIAL),
+    BIG_THREE_DRAGONS("big_three_dragons", "3 Scholars / Big 3 Dragons", "Big 3 Dragons", "3 Scholars", 8, HandCategory.SPECIAL),
+    ALL_CONCEALED_TRIPLETS("all_concealed_triplets", "All Concealed Triplets", "All Concealed", "Triplets tertutup", 10, HandCategory.SPECIAL),
+    ALL_HONOURS("all_honours", "All Honours", "All Honours", "Naga & angin saja", 10, HandCategory.SPECIAL),
+    ALL_TERMINALS("all_terminals", "All Terminals (1 & 9)", "All Terminals", "Angka 1 & 9 saja", 10, HandCategory.SPECIAL),
+    BIG_FOUR_WINDS("big_four_winds", "4 Blessings / Big 4 Winds", "Big 4 Winds", "4 Blessings", 10, HandCategory.SPECIAL),
+    THIRTEEN_ORPHANS("thirteen_orphans", "13 Orphans", "13 Orphans", "1, 9 + semua honour", 10, HandCategory.SPECIAL),
+    FOUR_KONGS("four_kongs", "All Quadruplets (4 Kongs)", "All Quadruplets", "4 Kongs", 10, HandCategory.SPECIAL),
+    NINE_GATES("nine_gates", "Nine Gates", "Nine Gates", "1112345678999 + 1 kartu sama suit", 10, HandCategory.SPECIAL);
 
     companion object {
         fun fromCode(code: String): WinningHand? =

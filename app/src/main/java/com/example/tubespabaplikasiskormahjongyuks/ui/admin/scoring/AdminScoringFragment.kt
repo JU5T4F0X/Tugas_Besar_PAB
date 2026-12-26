@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
@@ -22,6 +23,7 @@ import com.example.tubespabaplikasiskormahjongyuks.data.model.WinType
 import com.example.tubespabaplikasiskormahjongyuks.data.model.WinningHand
 import com.example.tubespabaplikasiskormahjongyuks.data.model.WinningHandCalculator
 import com.example.tubespabaplikasiskormahjongyuks.databinding.FragmentAdminScoringBinding
+import com.example.tubespabaplikasiskormahjongyuks.databinding.ItemWinningHandTileBinding
 import com.example.tubespabaplikasiskormahjongyuks.ui.admin.AdminUiState
 import com.example.tubespabaplikasiskormahjongyuks.ui.admin.AdminViewModel
 import com.google.android.material.chip.Chip
@@ -367,13 +369,13 @@ class AdminScoringFragment : Fragment() {
                 }
             }
 
-            populateWinningHandChips(
-                group = binding.cgRegularHands,
+            populateWinningHandGrid(
+                container = binding.containerRegularHands,
                 hands = WinningHand.entries.filter { it.category == HandCategory.REGULAR },
                 selected = form.selectedHands,
             )
-            populateWinningHandChips(
-                group = binding.cgSpecialHands,
+            populateWinningHandGrid(
+                container = binding.containerSpecialHands,
                 hands = WinningHand.entries.filter { it.category == HandCategory.SPECIAL },
                 selected = form.selectedHands,
             )
@@ -438,30 +440,61 @@ class AdminScoringFragment : Fragment() {
         binding.tvScoreError.isVisible = form.errorMessage != null
     }
 
-    private fun populateWinningHandChips(
-        group: com.google.android.material.chip.ChipGroup,
+    private fun populateWinningHandGrid(
+        container: LinearLayout,
         hands: List<WinningHand>,
         selected: Set<WinningHand>,
     ) {
-        group.removeAllViews()
+        container.removeAllViews()
         val ctx = requireContext()
-        hands.forEach { hand ->
-            val isSelected = hand in selected
-            val isSpecial = hand.category == HandCategory.SPECIAL
-            val chip = Chip(ctx).apply {
-                text = "${hand.label} (${hand.fan})"
-                isCheckable = true
-                isChecked = isSelected
-                textSize = 12f
-                chipBackgroundColor = ContextCompat.getColorStateList(
+        val dp = { value: Int -> (value * resources.displayMetrics.density).toInt() }
+        val rowGap = dp(6)
+        val colGap = dp(6)
+
+        val rows = hands.chunked(2)
+        rows.forEachIndexed { rowIndex, pair ->
+            val rowLayout = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply {
+                    if (rowIndex > 0) topMargin = rowGap
+                }
+            }
+
+            val isSingleLast = pair.size == 1
+            pair.forEachIndexed { colIndex, hand ->
+                val tileBinding = ItemWinningHandTileBinding.inflate(layoutInflater, rowLayout, false)
+                val isSelected = hand in selected
+                val isSpecial = hand.category == HandCategory.SPECIAL
+
+                tileBinding.tvHandName.text = hand.shortLabel
+                tileBinding.tvHandSub.text = hand.hint
+                tileBinding.tvHandSub.isVisible = !hand.hint.isNullOrBlank()
+                tileBinding.tvHandFan.text = "${hand.fan}F"
+
+                tileBinding.cardHandTile.setCardBackgroundColor(
+                    ContextCompat.getColor(
+                        ctx,
+                        when {
+                            isSelected && isSpecial -> R.color.gold_mist
+                            isSelected -> R.color.jade_mist
+                            else -> R.color.pure_white
+                        }
+                    )
+                )
+                tileBinding.cardHandTile.strokeColor = ContextCompat.getColor(
                     ctx,
                     when {
-                        isSelected && isSpecial -> R.color.gold_mist
-                        isSelected -> R.color.jade_mist
-                        else -> R.color.pure_white
+                        isSelected && isSpecial -> R.color.gold
+                        isSelected -> R.color.jade
+                        else -> R.color.line_soft
                     }
                 )
-                setTextColor(
+                tileBinding.cardHandTile.strokeWidth = dp(if (isSelected) 2 else 1)
+
+                tileBinding.tvHandName.setTextColor(
                     ContextCompat.getColor(
                         ctx,
                         when {
@@ -471,20 +504,51 @@ class AdminScoringFragment : Fragment() {
                         }
                     )
                 )
-                chipStrokeWidth = resources.displayMetrics.density * (if (isSelected) 1.2f else 1f)
-                chipStrokeColor = ContextCompat.getColorStateList(
-                    ctx,
+                tileBinding.tvHandSub.setTextColor(
+                    ContextCompat.getColor(
+                        ctx,
+                        when {
+                            isSelected && isSpecial -> R.color.gold_deep
+                            isSelected -> R.color.jade_deep
+                            else -> R.color.ink_muted
+                        }
+                    )
+                )
+                tileBinding.tvHandFan.setBackgroundResource(
                     when {
-                        isSelected && isSpecial -> R.color.gold
-                        isSelected -> R.color.jade
-                        else -> R.color.line_soft
+                        isSelected && isSpecial -> R.drawable.bg_tag_gold
+                        isSelected -> R.drawable.bg_tag_jade
+                        else -> R.drawable.bg_tag_subtle
                     }
                 )
-                setOnClickListener {
+                tileBinding.tvHandFan.setTextColor(
+                    ContextCompat.getColor(
+                        ctx,
+                        when {
+                            isSelected && isSpecial -> R.color.gold_deep
+                            isSelected -> R.color.jade_deep
+                            else -> R.color.ink_muted
+                        }
+                    )
+                )
+
+                tileBinding.cardHandTile.setOnClickListener {
                     viewModel.toggleWinningHand(hand)
                 }
+
+                tileBinding.root.layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    1f,
+                ).apply {
+                    if (!isSingleLast) {
+                        if (colIndex == 0) marginEnd = colGap / 2 else marginStart = colGap / 2
+                    }
+                }
+                rowLayout.addView(tileBinding.root)
             }
-            group.addView(chip)
+
+            container.addView(rowLayout)
         }
     }
 

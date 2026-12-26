@@ -93,7 +93,35 @@ class UserEventDetailActivity : AppCompatActivity() {
     private fun render(state: UserUiState) {
         val event = state.selectedEvent
         if (event == null) {
-            finish()
+            hideAllSections()
+            binding.tilDetailSearchPlayer.isVisible = false
+            binding.scrollRoundTableFilter.isVisible = false
+            binding.stateView.layoutStateRoot.isVisible = true
+            when (state.dataMode) {
+                UiDataMode.LOADING -> {
+                    binding.stateView.cardLoading.isVisible = true
+                    binding.stateView.cardError.isVisible = false
+                    binding.stateView.cardEmpty.isVisible = false
+                    binding.stateView.tvLoadingTitle.text = "Memuat detail turnamen dan skor ronde..."
+                }
+                UiDataMode.ERROR -> {
+                    binding.stateView.cardLoading.isVisible = false
+                    binding.stateView.cardError.isVisible = true
+                    binding.stateView.cardEmpty.isVisible = false
+                    binding.stateView.tvErrorTitle.text = "Gagal Memuat Detail Turnamen"
+                    binding.stateView.tvErrorDesc.text = "Data skor dan papan peringkat belum dapat diambil."
+                }
+                UiDataMode.NORMAL -> {
+                    binding.stateView.cardLoading.isVisible = false
+                    binding.stateView.cardError.isVisible = false
+                    binding.stateView.cardEmpty.isVisible = true
+                    binding.stateView.tvEmptyTitle.text = "Event Tidak Ditemukan"
+                    binding.stateView.tvEmptyDesc.text = "Jadwal turnamen yang dipilih sudah tidak tersedia."
+                    binding.stateView.btnEmptyAction.isVisible = true
+                    binding.stateView.btnEmptyAction.text = "Kembali"
+                    binding.stateView.btnEmptyAction.setOnClickListener { finish() }
+                }
+            }
             return
         }
 
