@@ -13,3 +13,11 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Backend Node.js
+backend/node_modules/
+backend/.env
+backend/uploads/avatars/*
+!backend/uploads/avatars/.gitkeep
+backend/uploads/banners/*
+!backend/uploads/banners/.gitkeep
