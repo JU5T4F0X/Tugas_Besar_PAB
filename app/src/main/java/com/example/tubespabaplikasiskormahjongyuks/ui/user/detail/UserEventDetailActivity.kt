@@ -120,14 +120,15 @@ class UserEventDetailActivity : AppCompatActivity() {
             )
         )
         binding.tvDetailMeta.text =
-            "${event.eventDate} · ${event.location}\nAturan HKOS: Minimal ${event.minFan} Fan, Limit ${event.maxFan} Fan"
+            "${event.scheduleLabel} · ${event.location}\nAturan HKOS: Minimal ${event.minFan} Fan, Limit ${event.maxFan} Fan"
 
         val evPlayers = state.allPlayers.filter { it.eventId == event.id }
         val evRounds = state.allRounds.filter { it.eventId == event.id }
-        val tableNumbers = evPlayers.map { it.tableNumber }.distinct().sorted()
+        val totalTables = event.effectiveTableCount(evPlayers)
+        val tableNumbers = (1..totalTables).toList()
 
         binding.tvDetailCounters.text =
-            "${evPlayers.size} Pemain   ·   ${tableNumbers.size} Meja   ·   ${evRounds.size} Ronde"
+            "$totalTables Meja   ·   ${evPlayers.size}/${totalTables * 4} Pemain   ·   ${evRounds.size} Ronde"
 
         binding.tilDetailSearchPlayer.isVisible =
             activeSection == SECTION_LEADERBOARD && state.dataMode == UiDataMode.NORMAL
@@ -156,7 +157,7 @@ class UserEventDetailActivity : AppCompatActivity() {
                 when (activeSection) {
                     SECTION_LEADERBOARD -> renderLeaderboardSection(state, evPlayers)
                     SECTION_SCORES -> renderScoresSection(evPlayers, evRounds, tableNumbers)
-                    SECTION_TABLES -> renderTablesSection(evPlayers)
+                    SECTION_TABLES -> renderTablesSection(state, evPlayers, evRounds, totalTables)
                 }
             }
         }
@@ -294,38 +295,33 @@ class UserEventDetailActivity : AppCompatActivity() {
         roundAdapter.submitData(filteredRounds, evPlayers.associateBy { it.id })
     }
 
-    private fun renderTablesSection(evPlayers: List<EventPlayer>) {
+    private fun renderTablesSection(
+        state: UserUiState,
+        evPlayers: List<EventPlayer>,
+        evRounds: List<com.example.tubespabaplikasiskormahjongyuks.data.model.MatchRoundScore>,
+        totalTables: Int,
+    ) {
         binding.cardDetailLeaderboard.isVisible = false
         binding.rvDetailRounds.isVisible = false
-
-        val grouped = evPlayers.groupBy { it.tableNumber }.toSortedMap()
-        if (grouped.isEmpty()) {
-            binding.containerDetailTables.isVisible = false
-            binding.stateView.layoutStateRoot.isVisible = true
-            binding.stateView.cardLoading.isVisible = false
-            binding.stateView.cardError.isVisible = false
-            binding.stateView.cardEmpty.isVisible = true
-            binding.stateView.tvEmptyTitle.text = "Pembagian Meja Belum Tersedia"
-            binding.stateView.tvEmptyDesc.text =
-                "Daftar kursi Timur, Selatan, Barat, dan Utara akan muncul setelah panitia membagi meja."
-            binding.stateView.btnEmptyAction.isVisible = false
-            return
-        }
-
         binding.stateView.layoutStateRoot.isVisible = false
         binding.containerDetailTables.isVisible = true
 
+        val grouped = evPlayers.groupBy { it.tableNumber }
+        val currentName = if (!state.isGuest) state.currentUser?.name.orEmpty() else ""
         val container = binding.containerDetailTables
         container.removeAllViews()
 
-        grouped.forEach { (tableNum, tablePlayers) ->
+        for (tableNum in 1..totalTables) {
+            val tablePlayers = grouped[tableNum].orEmpty()
+            val tableRoundCount = evRounds.count { it.tableNumber == tableNum }
             val card = ItemTableCardBinding.inflate(layoutInflater, container, false)
             card.cardTableRoot.strokeColor = ContextCompat.getColor(
                 this,
                 if (tablePlayers.size == 4) R.color.gold else R.color.line_soft,
             )
             card.tvTableTitle.text = "Meja $tableNum"
-            card.tvTableSeatCount.text = "${tablePlayers.size} / 4 kursi mata angin terisi"
+            card.tvTableSeatCount.text =
+                "${tablePlayers.size} / 4 kursi terisi · $tableRoundCount ronde selesai"
             card.btnScoreTable.isVisible = false
 
             val byWind = tablePlayers.associateBy { it.seatWind }
@@ -340,7 +336,10 @@ class UserEventDetailActivity : AppCompatActivity() {
 
                 val occupant = byWind[wind]
                 if (occupant != null) {
-                    seat.tvSeatPlayerName.text = occupant.playerName
+                    val isMe = currentName.isNotBlank() &&
+                        occupant.playerName.equals(currentName, ignoreCase = true)
+                    seat.tvSeatPlayerName.text =
+                        if (isMe) "${occupant.playerName} (Anda)" else occupant.playerName
                     seat.tvSeatWindLabel.text = wind.labelId
                     val sc = occupant.totalScore
                     seat.tvSeatScore.text = if (sc > 0) "+$sc" else "$sc"

@@ -9,6 +9,7 @@ import com.example.tubespabaplikasiskormahjongyuks.R
 import com.example.tubespabaplikasiskormahjongyuks.data.model.EventPlayer
 import com.example.tubespabaplikasiskormahjongyuks.data.model.MatchRoundScore
 import com.example.tubespabaplikasiskormahjongyuks.data.model.WinType
+import com.example.tubespabaplikasiskormahjongyuks.data.model.WinningHandCalculator
 import com.example.tubespabaplikasiskormahjongyuks.databinding.ItemRoundHistoryBinding
 
 class RoundHistoryAdapter(
@@ -70,6 +71,13 @@ class RoundHistoryAdapter(
                 WinType.ZIMO -> "$winner menang Zimo (${round.fanCount} Fan)"
                 WinType.DISCARD -> "$winner menang Discard (${round.fanCount} Fan)"
                 WinType.DRAW -> "Ronde berakhir Seri (Draw)"
+            }
+
+            if (round.winType != WinType.DRAW && round.winningHands.isNotEmpty()) {
+                binding.tvRoundHands.isVisible = true
+                binding.tvRoundHands.text = WinningHandCalculator.breakdown(round.winningHands)
+            } else {
+                binding.tvRoundHands.isVisible = false
             }
 
             when (round.winType) {

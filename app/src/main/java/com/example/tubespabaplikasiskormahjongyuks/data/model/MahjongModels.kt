@@ -25,13 +25,27 @@ data class MahjongEvent(
     val createdBy: Long,
     val title: String,
     val eventDate: String,
+    val startTime: String = "13:00",
+    val endTime: String = "16:00",
+    val totalTables: Int = 1,
     val location: String,
     val bannerUri: String? = null,
     val minFan: Int = 3,
     val maxFan: Int = 10,
     val status: EventStatus = EventStatus.UPCOMING,
     val createdAt: String = "Baru dibuat",
-)
+) {
+    val timeRangeLabel: String
+        get() = "$startTime - $endTime"
+
+    val scheduleLabel: String
+        get() = "$eventDate · $timeRangeLabel"
+
+    fun effectiveTableCount(playersInEvent: List<EventPlayer>): Int {
+        val maxOccupied = playersInEvent.maxOfOrNull { it.tableNumber } ?: 0
+        return maxOf(totalTables.coerceAtLeast(1), maxOccupied)
+    }
+}
 
 enum class SeatWind(val apiValue: String, val kanji: String, val labelId: String) {
     EAST("East", "東", "Timur (East)"),
@@ -70,6 +84,7 @@ data class MatchRoundScore(
     val loserPaymentEach: Int,
     val opponentIdsAtRound: List<Long>,
     val recordedAt: String,
+    val winningHands: List<WinningHand> = emptyList(),
 )
 
 data class PlayerScoreImpact(

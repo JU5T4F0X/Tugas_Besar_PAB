@@ -1,15 +1,16 @@
 # Backend REST API Aplikasi Skoring Mahjongyuks (Hong Kong Style)
 
-Web Service REST API berbasis **Node.js + Express.js + MySQL** untuk mendukung operasional aplikasi Android **Mahjongyuks** sesuai dokumen `PRD.md`.
+Web Service REST API berbasis **Node.js + Express.js + MySQL** (`pab_skoring_mahjongyuks`) untuk mendukung operasional aplikasi Android **Mahjongyuks** sesuai dokumen `PRD.md`.
 
 ## 1. Struktur Folder Backend
 
 ```text
 backend/
-├── .env.example                                # Contoh konfigurasi environment
+├── .env                                        # Konfigurasi aktif lokal (DB_PASSWORD kosong)
+├── .env.example                                # Template konfigurasi environment
 ├── package.json                                # Daftar dependensi & skrip npm
 ├── database/
-│   └── pab_skoring_mahjongyuks.sql             # Migrasi 5 tabel utama + revoked_tokens + data awal
+│   └── pab_skoring_mahjongyuks.sql             # Migrasi 5 tabel utama + revoked_tokens + akun user awal
 ├── docs/
 │   └── Mahjongyuks_API.postman_collection.json # Koleksi pengujian Postman 19 endpoint
 ├── uploads/
@@ -32,41 +33,50 @@ backend/
 │   │   └── scoreController.js                  # CRUD Skor Ronde HKOS dalam transaksi MySQL
 │   ├── routes/apiRoutes.js                     # Peta lengkap seluruh 19 endpoint PRD
 │   ├── app.js                                  # Konfigurasi Express & error handler terpusat
-│   └── server.js                               # Titik masuk menjalankan HTTP server
+│   └── server.js                               # Titik masuk HTTP server + auto ADB reverse
 └── tests/
     └── api.test.js                             # Pengujian otomatis kalkulator HKOS & kontrak API
 ```
 
-## 2. Cara Menjalankan Database & Server Lokal
+## 2. Panduan Perintah Terminal Manual (Saat Demo / Presentasi Dosen)
 
-1. **Import Database MySQL / MariaDB:**
-   ```bash
-   mysql -u root -p < backend/database/pab_skoring_mahjongyuks.sql
-   ```
-2. **Buat File `.env`:**
-   ```bash
-   cp backend/.env.example backend/.env
-   ```
-   Sesuaikan `DB_USER` dan `DB_PASSWORD` di dalam `backend/.env` dengan kredensial MySQL lokal Anda.
-3. **Jalankan Server Express:**
-   ```bash
-   cd backend
-   npm install
-   npm start
-   ```
-   Server berjalan di `http://localhost:3000` (untuk Android Emulator nanti gunakan `http://10.0.2.2:3000`).
+### Langkah A: Pastikan MySQL Aktif
+Pastikan layanan MySQL / MariaDB (misalnya XAMPP / Lampp atau Docker) sudah menyala di port `3306`. Untuk mengecek:
+```bash
+mariadb -h 127.0.0.1 -P 3306 -u root -e "SHOW DATABASES LIKE 'pab_skoring_mahjongyuks';"
+```
 
-## 3. Akun Demo Awal (Seeder `mahjongyuks.sql`)
+### Langkah B: Nyalakan Server Backend Express (Wajib Tetap Dibuka Selama Demo)
+Buka Terminal biasa, lalu jalankan:
+```bash
+cd /home/dexter/AndroidStudioProjects/TubesPABAplikasiSkorMahjongyuks/backend
+npm start
+```
+* Server akan menyala di `http://localhost:3000`.
+* `server.js` otomatis menjalankan `adb reverse tcp:3000 tcp:3000` setiap 10 detik, sehingga begitu Emulator Android Studio menyala, aplikasi Android langsung tersambung ke `http://127.0.0.1:3000/api/`.
+* Untuk mematikan server setelah selesai demo: tekan **`Ctrl + C`** di terminal tersebut.
+* Jika suatu saat muncul error `EADDRINUSE: address already in use :::3000` (port 3000 masih dipakai proses sebelumnya), bersihkan dengan:
+  ```bash
+  fuser -k 3000/tcp
+  ```
 
-| Peran | Email | Password |
-| :--- | :--- | :--- |
-| **Admin Panitia** | `admin@mahjongyuks.id` | `password123` |
-| **Pemain 1** | `hendra@mahjongyuks.id` | `password123` |
-| **Pemain 2** | `meilin@mahjongyuks.id` | `password123` |
+### Langkah C: (Opsional) Reset Database ke Kondisi Bersih Sebelum Presentasi
+Jika setelah latihan mencoba-coba Anda ingin mengosongkan kembali semua Event, Meja, dan Skor (hanya menyisakan akun `users` awal):
+```bash
+cd /home/dexter/AndroidStudioProjects/TubesPABAplikasiSkorMahjongyuks
+mariadb -h 127.0.0.1 -P 3306 -u root -e "SOURCE backend/database/pab_skoring_mahjongyuks.sql"
+```
 
-## 4. Cara Menguji dengan Postman
+### Langkah D: (Opsional) Menampilkan Isi Tabel MySQL Lewat Terminal ke Dosen
+```bash
+mariadb -h 127.0.0.1 -P 3306 -u root -D pab_skoring_mahjongyuks -e "SELECT id, name, email, role FROM users; SELECT id, title, status, min_fan, max_fan FROM events; SELECT * FROM players; SELECT * FROM match_scores;"
+```
 
-1. Buka aplikasi **Postman** lalu klik **Import**.
-2. Pilih file `backend/docs/Mahjongyuks_API.postman_collection.json`.
-3. Buka folder **1. Autentikasi & Sesi** dan klik **Send** pada `2A. POST Login sebagai Admin` atau `2B. POST Login sebagai Pemain`. Token Bearer otomatis tersimpan ke variabel koleksi `{{admin_token}}` dan `{{user_token}}`.
-4. Uji seluruh endpoint CRUD Event, Pemain, Skoring HKOS, dan Leaderboard secara langsung.
+## 3. Akun Awal Tersedia (Tabel `users`)
+
+| Peran | Nama | Email | Password |
+| :--- | :--- | :--- | :--- |
+| **Admin Panitia** | Panitia Mahjongyuks | `admin@mahjongyuks.id` | `password123` |
+| **Pemain 1** | Hendra Tan | `hendra@mahjongyuks.id` | `password123` |
+| **Pemain 2** | Meilin Zhou | `meilin@mahjongyuks.id` | `password123` |
+| **Pemain 3** | Kevin Wijaya | `kevin@mahjongyuks.id` | `password123` |

@@ -37,6 +37,30 @@
                 android:maxLines="1" />
         </com.google.android.material.textfield.TextInputLayout>
 
+        <!-- Pemilih Cepat dari Daftar Akun Member Terdaftar -->
+        <LinearLayout
+            android:id="@+id/layoutQuickPickMembers"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Pilih Cepat Akun Member (Ketuk Nama)"
+                android:textColor="@color/ink_muted"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/cgQuickMembers"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp" />
+        </LinearLayout>
+
         <!-- Stepper Nomor Meja -->
         <LinearLayout
             android:layout_width="match_parent"
@@ -63,6 +87,7 @@
                     android:textStyle="bold" />
 
                 <TextView
+                    android:id="@+id/tvTableRangeHint"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Maksimal 4 kursi per meja"

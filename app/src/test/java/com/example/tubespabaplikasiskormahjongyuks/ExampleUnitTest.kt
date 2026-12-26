@@ -5,15 +5,21 @@ import com.example.tubespabaplikasiskormahjongyuks.data.model.HkosCalculator
 import com.example.tubespabaplikasiskormahjongyuks.data.model.SeatWind
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UserRole
 import com.example.tubespabaplikasiskormahjongyuks.data.model.WinType
+import com.example.tubespabaplikasiskormahjongyuks.data.model.WinningHand
+import com.example.tubespabaplikasiskormahjongyuks.data.model.WinningHandCalculator
 import com.example.tubespabaplikasiskormahjongyuks.data.remote.UserDto
 import com.example.tubespabaplikasiskormahjongyuks.data.repository.InMemoryMahjongRepository
 import com.example.tubespabaplikasiskormahjongyuks.ui.auth.AuthViewModel
+import com.example.tubespabaplikasiskormahjongyuks.ui.common.EventDateFormatter
 import com.example.tubespabaplikasiskormahjongyuks.ui.common.ImageLoaderHelper
 import com.example.tubespabaplikasiskormahjongyuks.ui.user.UserUiState
+import java.time.LocalDate
+import java.time.ZoneOffset
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -123,5 +129,100 @@ class ExampleUnitTest {
         val memberState = guestState.copy(currentUser = memberProfile, eventSearchQuery = "")
         assertFalse(memberState.isGuest)
         assertTrue(memberState.filteredEvents.size >= 3)
+    }
+
+    @Test
+    fun eventDateFormatter_standardizesCalendarUtcDatesAndRejectsFreeText() {
+        val jan10Utc = LocalDate.of(2027, 1, 10)
+            .atStartOfDay(ZoneOffset.UTC)
+            .toInstant()
+            .toEpochMilli()
+
+        assertEquals("10 Jan 2027", EventDateFormatter.formatUtcMillis(jan10Utc))
+        assertEquals(jan10Utc, EventDateFormatter.parseToUtcMillisOrNull("10 Jan 2027"))
+        assertEquals("05 Agu 2027", EventDateFormatter.normalizeOrNull("5 Agustus 2027"))
+        assertEquals("26 Des 2026", EventDateFormatter.normalizeOrNull("2026-12-26"))
+        assertNull(EventDateFormatter.normalizeOrNull("10"))
+        assertNull(EventDateFormatter.normalizeOrNull("besok malam"))
+    }
+
+    @Test
+    fun time24hAndPerTableRoundScoring_validatesScheduleAndIndependentTableTempo() = runBlocking {
+        assertEquals("09:05", EventDateFormatter.formatTime24h(9, 5))
+        assertTrue(EventDateFormatter.isValidTimeRange("13:00", "16:00"))
+        assertFalse(EventDateFormatter.isValidTimeRange("16:00", "13:00"))
+        assertFalse(EventDateFormatter.isValidTimeRange("14:00", "14:00"))
+
+        // Event 2 di InMemoryMahjongRepository hanya punya 1 pemain di Meja 1 -> harus ditolak sebelum 4 pemain lengkap
+        val incompleteTableAttempt = InMemoryMahjongRepository.upsertRoundScore(
+            id = null,
+            eventId = 2L,
+            tableNumber = 1,
+            windRound = SeatWind.EAST,
+            winType = WinType.ZIMO,
+            winnerPlayerId = 9L,
+            discarderPlayerId = null,
+            fanCount = 3,
+        )
+        assertTrue(incompleteTableAttempt.isFailure)
+
+        // Event 1 punya 4 pemain di Meja 1 (sudah 2 ronde) dan 4 pemain di Meja 2 (sudah 1 ronde)
+        val table1Round3 = InMemoryMahjongRepository.upsertRoundScore(
+            id = null,
+            eventId = 1L,
+            tableNumber = 1,
+            windRound = SeatWind.EAST,
+            winType = WinType.ZIMO,
+            winnerPlayerId = 1L,
+            discarderPlayerId = null,
+            fanCount = 3,
+        )
+        assertTrue(table1Round3.isSuccess)
+        assertEquals(3, table1Round3.getOrNull()?.roundNumber)
+
+        val table2Round2 = InMemoryMahjongRepository.upsertRoundScore(
+            id = null,
+            eventId = 1L,
+            tableNumber = 2,
+            windRound = SeatWind.EAST,
+            winType = WinType.DISCARD,
+            winnerPlayerId = 5L,
+            discarderPlayerId = 7L,
+            fanCount = 4,
+        )
+        assertTrue(table2Round2.isSuccess)
+        assertEquals(2, table2Round2.getOrNull()?.roundNumber)
+    }
+
+    @Test
+    fun winningHandCalculator_sumsCheatsheetHandsAndResolvesConflicts() {
+        var selected = emptySet<WinningHand>()
+        selected = WinningHandCalculator.toggle(selected, WinningHand.ALL_TRIPLETS)
+        selected = WinningHandCalculator.toggle(selected, WinningHand.DRAGON_RED)
+        selected = WinningHandCalculator.toggle(selected, WinningHand.SEAT_WIND)
+        assertEquals(5, WinningHandCalculator.rawFan(selected))
+        assertEquals(5, WinningHandCalculator.effectiveFan(selected, 10))
+
+        // All Sequences melepas kombinasi pong/triplet yang bertentangan
+        selected = WinningHandCalculator.toggle(selected, WinningHand.ALL_SEQUENCES)
+        assertEquals(setOf(WinningHand.ALL_SEQUENCES), selected)
+        assertEquals(1, WinningHandCalculator.rawFan(selected))
+
+        // Full Flush (7) + Big 3 Dragons (8) = 15 Fan mentah, dibatasi limit event 10 Fan
+        var limitHands = emptySet<WinningHand>()
+        limitHands = WinningHandCalculator.toggle(limitHands, WinningHand.FULL_FLUSH)
+        limitHands = WinningHandCalculator.toggle(limitHands, WinningHand.BIG_THREE_DRAGONS)
+        assertEquals(15, WinningHandCalculator.rawFan(limitHands))
+        assertEquals(10, WinningHandCalculator.effectiveFan(limitHands, 10))
+        assertTrue(WinningHandCalculator.isLimit(limitHands, 10))
+
+        // Chicken Hand berdiri sendiri (0 Fan)
+        val chicken = WinningHandCalculator.toggle(limitHands, WinningHand.CHICKEN)
+        assertEquals(setOf(WinningHand.CHICKEN), chicken)
+        assertEquals(0, WinningHandCalculator.rawFan(chicken))
+
+        // Serialisasi dan parsing kode ke/dari backend
+        val codes = WinningHandCalculator.toCodes(limitHands)
+        assertEquals(limitHands.sortedBy { it.ordinal }, WinningHand.parseCodes(codes))
     }
 }

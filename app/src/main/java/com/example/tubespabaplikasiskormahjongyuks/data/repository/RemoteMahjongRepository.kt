@@ -8,6 +8,8 @@ import com.example.tubespabaplikasiskormahjongyuks.data.model.SeatWind
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UserProfile
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UserRole
 import com.example.tubespabaplikasiskormahjongyuks.data.model.WinType
+import com.example.tubespabaplikasiskormahjongyuks.data.model.WinningHand
+import com.example.tubespabaplikasiskormahjongyuks.data.model.WinningHandCalculator
 import com.example.tubespabaplikasiskormahjongyuks.data.remote.ApiClient
 import com.example.tubespabaplikasiskormahjongyuks.data.remote.LoginRequest
 import com.example.tubespabaplikasiskormahjongyuks.data.remote.MahjongApiService
@@ -39,6 +41,9 @@ object RemoteMahjongRepository : MahjongRepository {
     private val _currentUser = MutableStateFlow(SessionManager.getSavedUser())
     override val currentUser: StateFlow<UserProfile?> = _currentUser.asStateFlow()
 
+    private val _registeredUsers = MutableStateFlow<List<UserProfile>>(emptyList())
+    override val registeredUsers: StateFlow<List<UserProfile>> = _registeredUsers.asStateFlow()
+
     private val _events = MutableStateFlow<List<MahjongEvent>>(emptyList())
     override val events: StateFlow<List<MahjongEvent>> = _events.asStateFlow()
 
@@ -61,6 +66,14 @@ object RemoteMahjongRepository : MahjongRepository {
                     val freshUser = profRes.body()!!.data!!.toDomain()
                     SessionManager.updateStoredUser(freshUser)
                     _currentUser.value = freshUser
+                }
+                if (_currentUser.value?.role == UserRole.ADMIN) {
+                    runCatching {
+                        val regRes = api.getRegisteredUsers()
+                        if (regRes.isSuccessful) {
+                            _registeredUsers.value = regRes.body()?.data.orEmpty().map { it.toDomain() }
+                        }
+                    }
                 }
             }
 
@@ -216,6 +229,9 @@ object RemoteMahjongRepository : MahjongRepository {
         id: Long?,
         title: String,
         eventDate: String,
+        startTime: String,
+        endTime: String,
+        totalTables: Int,
         location: String,
         bannerUri: String?,
         removeBanner: Boolean,
@@ -228,6 +244,9 @@ object RemoteMahjongRepository : MahjongRepository {
             val fields = mutableMapOf<String, RequestBody>(
                 "title" to ApiClient.textPart(title.trim()),
                 "event_date" to ApiClient.textPart(eventDate.trim()),
+                "start_time" to ApiClient.textPart(startTime.trim()),
+                "end_time" to ApiClient.textPart(endTime.trim()),
+                "total_tables" to ApiClient.textPart(totalTables.toString()),
                 "location" to ApiClient.textPart(location.trim()),
                 "min_fan" to ApiClient.textPart(minFan.toString()),
                 "max_fan" to ApiClient.textPart(maxFan.toString()),
@@ -334,6 +353,7 @@ object RemoteMahjongRepository : MahjongRepository {
         winnerPlayerId: Long?,
         discarderPlayerId: Long?,
         fanCount: Int,
+        winningHands: List<WinningHand>,
     ): Result<MatchRoundScore> = withContext(Dispatchers.IO) {
         try {
             val req = ScoreUpsertRequest(
@@ -343,6 +363,7 @@ object RemoteMahjongRepository : MahjongRepository {
                 winnerPlayerId = if (winType == WinType.DRAW) null else winnerPlayerId,
                 discarderPlayerId = if (winType == WinType.DISCARD) discarderPlayerId else null,
                 fanCount = if (winType == WinType.DRAW) 0 else fanCount,
+                winningHands = if (winType == WinType.DRAW) "" else WinningHandCalculator.toCodes(winningHands),
             )
             val response = if (id == null) {
                 api.createEventScore(eventId = eventId, body = req)

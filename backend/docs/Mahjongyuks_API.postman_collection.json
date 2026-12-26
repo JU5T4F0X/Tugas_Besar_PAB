@@ -251,6 +251,9 @@
               "formdata": [
                 { "key": "title", "value": "Liga Mahjongyuks Januari", "type": "text" },
                 { "key": "event_date", "value": "15 Jan 2027", "type": "text" },
+                { "key": "start_time", "value": "13:00", "type": "text" },
+                { "key": "end_time", "value": "16:00", "type": "text" },
+                { "key": "total_tables", "value": "3", "type": "text" },
                 { "key": "location", "value": "Mahjongyuks Club, Bandung", "type": "text" },
                 { "key": "min_fan", "value": "3", "type": "text" },
                 { "key": "max_fan", "value": "10", "type": "text" },
@@ -275,7 +278,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Turnamen Akhir Tahun HKOS (Final)\",\n  \"status\": \"ongoing\",\n  \"min_fan\": 3,\n  \"max_fan\": 10\n}"
+              "raw": "{\n  \"title\": \"Turnamen Akhir Tahun HKOS (Final)\",\n  \"start_time\": \"13:00\",\n  \"end_time\": \"17:00\",\n  \"total_tables\": 2,\n  \"status\": \"ongoing\",\n  \"min_fan\": 3,\n  \"max_fan\": 10\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/events/1",

@@ -13,11 +13,14 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.tubespabaplikasiskormahjongyuks.R
+import com.example.tubespabaplikasiskormahjongyuks.data.model.HandCategory
 import com.example.tubespabaplikasiskormahjongyuks.data.model.HkosCalculator
 import com.example.tubespabaplikasiskormahjongyuks.data.model.MatchRoundScore
 import com.example.tubespabaplikasiskormahjongyuks.data.model.SeatWind
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UiDataMode
 import com.example.tubespabaplikasiskormahjongyuks.data.model.WinType
+import com.example.tubespabaplikasiskormahjongyuks.data.model.WinningHand
+import com.example.tubespabaplikasiskormahjongyuks.data.model.WinningHandCalculator
 import com.example.tubespabaplikasiskormahjongyuks.databinding.FragmentAdminScoringBinding
 import com.example.tubespabaplikasiskormahjongyuks.ui.admin.AdminUiState
 import com.example.tubespabaplikasiskormahjongyuks.ui.admin.AdminViewModel
@@ -94,20 +97,8 @@ class AdminScoringFragment : Fragment() {
             }
         }
 
-        binding.btnFanMinus.setOnClickListener {
-            val ev = viewModel.uiState.value.selectedEvent ?: return@setOnClickListener
-            val cur = viewModel.uiState.value.scoreForm.fanCount
-            if (cur > ev.minFan) {
-                viewModel.updateScoreForm { it.copy(fanCount = cur - 1) }
-            }
-        }
-
-        binding.btnFanPlus.setOnClickListener {
-            val ev = viewModel.uiState.value.selectedEvent ?: return@setOnClickListener
-            val cur = viewModel.uiState.value.scoreForm.fanCount
-            if (cur < ev.maxFan) {
-                viewModel.updateScoreForm { it.copy(fanCount = cur + 1) }
-            }
+        binding.btnClearHands.setOnClickListener {
+            viewModel.clearWinningHands()
         }
 
         binding.btnCancelEditRound.setOnClickListener {
@@ -116,6 +107,13 @@ class AdminScoringFragment : Fragment() {
 
         binding.btnSubmitScore.setOnClickListener {
             viewModel.submitRoundScore()
+        }
+
+        binding.cgHistoryTableFilter.setOnCheckedStateChangeListener { _, checkedIds ->
+            val onlyActive = checkedIds.firstOrNull() != R.id.chipHistoryAllTables
+            if (viewModel.uiState.value.scoreHistoryOnlyActiveTable != onlyActive) {
+                viewModel.setScoreHistoryOnlyActiveTable(onlyActive)
+            }
         }
     }
 
@@ -161,17 +159,19 @@ class AdminScoringFragment : Fragment() {
             }
             UiDataMode.NORMAL -> {
                 val eventPlayers = state.selectedEventPlayers
-                val tables = eventPlayers.map { it.tableNumber }.distinct().sorted()
-                if (tables.isEmpty() || eventPlayers.size < 2) {
+                val totalTables = activeEvent.effectiveTableCount(eventPlayers)
+                val tables = (1..totalTables).toList()
+
+                if (eventPlayers.isEmpty()) {
                     binding.layoutScoringContent.isVisible = false
                     binding.stateView.layoutStateRoot.isVisible = true
                     binding.stateView.cardLoading.isVisible = false
                     binding.stateView.cardError.isVisible = false
                     binding.stateView.cardEmpty.isVisible = true
-                    binding.stateView.tvEmptyTitle.text = "Pemain di Meja Belum Cukup"
+                    binding.stateView.tvEmptyTitle.text = "Pemain Belum Ditetapkan ke Meja"
                     binding.stateView.tvEmptyDesc.text =
-                        "Daftarkan minimal 2 sampai 4 pemain pada satu meja di event \"${activeEvent.title}\" untuk mencatat skor."
-                    binding.stateView.btnEmptyAction.text = "Atur Pemain & Meja"
+                        "Event \"${activeEvent.title}\" (${activeEvent.timeRangeLabel}) menyiapkan $totalTables meja. Tetapkan 4 pemain pada meja sebelum mencatat skor ronde."
+                    binding.stateView.btnEmptyAction.text = "Tetapkan Pemain ke Meja"
                     binding.stateView.btnEmptyAction.setOnClickListener {
                         viewModel.openEventPlayers(activeEvent.id)
                     }
@@ -181,16 +181,9 @@ class AdminScoringFragment : Fragment() {
                 binding.stateView.layoutStateRoot.isVisible = false
                 binding.layoutScoringContent.isVisible = true
 
-                renderTableChips(tables, eventPlayers.size, state)
-                renderScoreForm(state)
-
-                val playersById = eventPlayers.associateBy { it.id }
-                binding.tvHistoryHeader.text = "Riwayat Skor Ronde (${state.selectedEventRounds.size})"
-                roundAdapter.submitData(
-                    newRounds = state.selectedEventRounds,
-                    playersMap = playersById,
-                    activeEditId = state.scoreForm.editingRoundId,
-                )
+                renderTableChips(tables, state)
+                renderScoreFormOrIncompleteGuard(state)
+                renderRoundHistorySection(state)
             }
         }
     }
@@ -200,7 +193,7 @@ class AdminScoringFragment : Fragment() {
         cg.removeAllViews()
         state.events.forEach { ev ->
             val chip = Chip(requireContext()).apply {
-                text = ev.title
+                text = "${ev.title} (${ev.timeRangeLabel})"
                 isCheckable = true
                 isChecked = ev.id == selectedId
                 setOnClickListener { viewModel.selectEvent(ev.id) }
@@ -209,18 +202,27 @@ class AdminScoringFragment : Fragment() {
         }
     }
 
-    private fun renderTableChips(tables: List<Int>, totalPlayers: Int, state: AdminUiState) {
+    private fun renderTableChips(tables: List<Int>, state: AdminUiState) {
         val cg = binding.cgScoringTables
         cg.removeAllViews()
         tables.forEach { tableNum ->
             val count = state.selectedEventPlayers.count { it.tableNumber == tableNum }
+            val lastRound = state.selectedEventRounds
+                .filter { it.tableNumber == tableNum }
+                .maxOfOrNull { it.roundNumber } ?: 0
+            val label = if (count == 4) {
+                "Meja $tableNum · Ronde #${lastRound + 1}"
+            } else {
+                "Meja $tableNum ($count/4 Kursi)"
+            }
             val chip = Chip(requireContext()).apply {
-                text = "Meja $tableNum ($count kursi)"
+                text = label
                 isCheckable = true
                 isChecked = state.scoreForm.tableNumber == tableNum
                 setOnClickListener {
                     viewModel.updateScoreForm {
                         it.copy(
+                            editingRoundId = null,
                             tableNumber = tableNum,
                             winnerPlayerId = null,
                             discarderPlayerId = null,
@@ -232,21 +234,82 @@ class AdminScoringFragment : Fragment() {
         }
     }
 
-    private fun renderScoreForm(state: AdminUiState) {
+    private fun renderScoreFormOrIncompleteGuard(state: AdminUiState) {
+        val event = state.selectedEvent ?: return
+        val form = state.scoreForm
+        val tablePlayers = state.selectedEventPlayers
+            .filter { it.tableNumber == form.tableNumber }
+            .sortedBy { it.seatWind.ordinal }
+
+        if (tablePlayers.size < 4 && form.editingRoundId == null) {
+            binding.cardScoreInput.isVisible = false
+            binding.cardTableIncomplete.isVisible = true
+
+            val occupiedWinds = tablePlayers.map { it.seatWind }.toSet()
+            val missingWinds = SeatWind.entries
+                .filter { it !in occupiedWinds }
+                .joinToString(", ") { "${it.kanji} ${it.labelId}" }
+            val nextMissingWind = SeatWind.entries.firstOrNull { it !in occupiedWinds } ?: SeatWind.EAST
+
+            binding.tvIncompleteTitle.text =
+                "Meja ${form.tableNumber} Belum Siap (${tablePlayers.size}/4 Pemain)"
+            binding.tvIncompleteDesc.text =
+                "Tetapkan 4 pemain lengkap pada Meja ${form.tableNumber} sebelum mencatat ronde.\nKursi belum terisi: $missingWinds."
+            binding.btnAssignTablePlayers.text =
+                "Tetapkan Pemain ke Meja ${form.tableNumber}"
+            binding.btnAssignTablePlayers.setOnClickListener {
+                viewModel.openAddPlayerForm(
+                    switchToPlayersTab = true,
+                    suggestedTable = form.tableNumber,
+                    suggestedWind = nextMissingWind,
+                )
+            }
+            return
+        }
+
+        binding.cardTableIncomplete.isVisible = false
+        binding.cardScoreInput.isVisible = true
+        renderScoreForm(state, tablePlayers)
+    }
+
+    private fun renderScoreForm(
+        state: AdminUiState,
+        tablePlayers: List<com.example.tubespabaplikasiskormahjongyuks.data.model.EventPlayer>,
+    ) {
         val event = state.selectedEvent ?: return
         val form = state.scoreForm
         val isEditing = form.editingRoundId != null
+        val editingRound = state.selectedEventRounds.firstOrNull { it.id == form.editingRoundId }
+        val completedRoundsOnTable = state.selectedEventRounds.count { it.tableNumber == form.tableNumber }
+        val nextRoundOnTable = (state.selectedEventRounds
+            .filter { it.tableNumber == form.tableNumber }
+            .maxOfOrNull { it.roundNumber } ?: 0) + 1
 
         binding.cardScoreInput.strokeColor = ContextCompat.getColor(
             requireContext(),
             if (isEditing) R.color.gold else R.color.line_soft,
         )
-        binding.tvScoreFormTitle.text =
-            if (isEditing) "Edit Skor Ronde Tersimpan" else "Input Hasil Ronde · Meja ${form.tableNumber}"
-        binding.tvScoreFanBounds.text = "Batas event: ${event.minFan} sampai ${event.maxFan} Fan"
+        binding.tvScoreFormTitle.text = if (isEditing && editingRound != null) {
+            "Edit Meja ${editingRound.tableNumber} · Ronde #${editingRound.roundNumber}"
+        } else {
+            "Input Meja ${form.tableNumber} · Ronde #$nextRoundOnTable"
+        }
+        binding.tvScoreFanBounds.text =
+            "${event.scheduleLabel} · ${event.minFan}-${event.maxFan} Fan · $completedRoundsOnTable ronde tercatat di Meja ${form.tableNumber}"
+        binding.tvActiveTableRoster.text = buildString {
+            append("Pemain Meja ${form.tableNumber}: ")
+            tablePlayers.forEachIndexed { index, p ->
+                val sc = if (p.totalScore > 0) "+${p.totalScore}" else "${p.totalScore}"
+                append("${p.seatWind.kanji} ${p.playerName} ($sc)")
+                if (index != tablePlayers.lastIndex) append("  ·  ")
+            }
+        }
         binding.btnCancelEditRound.isVisible = isEditing
-        binding.btnSubmitScore.text =
-            if (isEditing) "Simpan Perubahan Ronde" else "Simpan Skor Ronde"
+        binding.btnSubmitScore.text = if (isEditing) {
+            "Simpan Perubahan Ronde"
+        } else {
+            "Simpan Meja ${form.tableNumber} · Ronde #$nextRoundOnTable"
+        }
 
         val windId = when (form.windRound) {
             SeatWind.EAST -> R.id.chipRoundEast
@@ -266,10 +329,6 @@ class AdminScoringFragment : Fragment() {
         if (binding.cgWinType.checkedChipId != typeId) {
             binding.cgWinType.check(typeId)
         }
-
-        val tablePlayers = state.selectedEventPlayers
-            .filter { it.tableNumber == form.tableNumber }
-            .sortedBy { it.seatWind.ordinal }
 
         binding.layoutNonDrawFields.isVisible = form.winType != WinType.DRAW
         binding.layoutDiscarderSection.isVisible = form.winType == WinType.DISCARD
@@ -308,23 +367,59 @@ class AdminScoringFragment : Fragment() {
                 }
             }
 
+            populateWinningHandChips(
+                group = binding.cgRegularHands,
+                hands = WinningHand.entries.filter { it.category == HandCategory.REGULAR },
+                selected = form.selectedHands,
+            )
+            populateWinningHandChips(
+                group = binding.cgSpecialHands,
+                hands = WinningHand.entries.filter { it.category == HandCategory.SPECIAL },
+                selected = form.selectedHands,
+            )
+            binding.btnClearHands.isEnabled = form.selectedHands.isNotEmpty()
+            binding.btnClearHands.alpha = if (form.selectedHands.isNotEmpty()) 1.0f else 0.5f
+
+            val rawFan = WinningHandCalculator.rawFan(form.selectedHands)
+            val isLimit = WinningHandCalculator.isLimit(form.selectedHands, event.maxFan)
             val baseDiscard = HkosCalculator.discardBasePoints(form.fanCount)
             val perLoserZimo = HkosCalculator.zimoPerLoserPoints(form.fanCount)
-            binding.tvFanValue.text = "${form.fanCount} Fan"
-            binding.tvFanFormulaHint.text = if (form.winType == WinType.ZIMO) {
-                "Zimo: $perLoserZimo poin dari tiap lawan"
-            } else {
-                "Discard: $baseDiscard poin dari Discarder"
+
+            binding.tvFanValue.text = when {
+                isLimit -> "${form.fanCount} Fan (Limit)"
+                else -> "${form.fanCount} Fan"
+            }
+
+            binding.tvFanBreakdown.text = when {
+                form.selectedHands.isEmpty() ->
+                    "Belum ada kombinasi dipilih (min. ${event.minFan} Fan)"
+                rawFan > event.maxFan ->
+                    "${WinningHandCalculator.breakdown(form.selectedHands)} = $rawFan Fan (dibatasi limit ${event.maxFan} Fan)"
+                else -> WinningHandCalculator.breakdown(form.selectedHands)
+            }
+
+            binding.tvFanFormulaHint.text = when {
+                form.fanCount < event.minFan ->
+                    "Kurang ${event.minFan - form.fanCount} Fan lagi dari syarat minimal event (${event.minFan} Fan)"
+                form.winType == WinType.ZIMO ->
+                    "Zimo: $perLoserZimo poin dari tiap lawan"
+                else ->
+                    "Discard: $baseDiscard poin dari Discarder"
             }
         }
 
-        val impacts = HkosCalculator.calculateImpacts(
-            tablePlayers = tablePlayers,
-            winType = form.winType,
-            winnerId = form.winnerPlayerId,
-            discarderId = form.discarderPlayerId,
-            fanCount = form.fanCount,
-        )
+        val canPreviewImpact = form.winType == WinType.DRAW || form.fanCount >= event.minFan
+        val impacts = if (canPreviewImpact) {
+            HkosCalculator.calculateImpacts(
+                tablePlayers = tablePlayers,
+                winType = form.winType,
+                winnerId = form.winnerPlayerId,
+                discarderId = form.discarderPlayerId,
+                fanCount = form.fanCount,
+            )
+        } else {
+            emptyList()
+        }
         if (impacts.isNotEmpty()) {
             binding.tvImpactPreview.isVisible = true
             binding.tvImpactPreview.text = buildString {
@@ -341,6 +436,104 @@ class AdminScoringFragment : Fragment() {
 
         binding.tvScoreError.text = form.errorMessage
         binding.tvScoreError.isVisible = form.errorMessage != null
+    }
+
+    private fun populateWinningHandChips(
+        group: com.google.android.material.chip.ChipGroup,
+        hands: List<WinningHand>,
+        selected: Set<WinningHand>,
+    ) {
+        group.removeAllViews()
+        val ctx = requireContext()
+        hands.forEach { hand ->
+            val isSelected = hand in selected
+            val isSpecial = hand.category == HandCategory.SPECIAL
+            val chip = Chip(ctx).apply {
+                text = "${hand.label} (${hand.fan})"
+                isCheckable = true
+                isChecked = isSelected
+                textSize = 12f
+                chipBackgroundColor = ContextCompat.getColorStateList(
+                    ctx,
+                    when {
+                        isSelected && isSpecial -> R.color.gold_mist
+                        isSelected -> R.color.jade_mist
+                        else -> R.color.pure_white
+                    }
+                )
+                setTextColor(
+                    ContextCompat.getColor(
+                        ctx,
+                        when {
+                            isSelected && isSpecial -> R.color.gold_deep
+                            isSelected -> R.color.jade_deep
+                            else -> R.color.ink_dark
+                        }
+                    )
+                )
+                chipStrokeWidth = resources.displayMetrics.density * (if (isSelected) 1.2f else 1f)
+                chipStrokeColor = ContextCompat.getColorStateList(
+                    ctx,
+                    when {
+                        isSelected && isSpecial -> R.color.gold
+                        isSelected -> R.color.jade
+                        else -> R.color.line_soft
+                    }
+                )
+                setOnClickListener {
+                    viewModel.toggleWinningHand(hand)
+                }
+            }
+            group.addView(chip)
+        }
+    }
+
+    private fun renderRoundHistorySection(state: AdminUiState) {
+        val activeTable = state.scoreForm.tableNumber
+        val allRounds = state.selectedEventRounds
+        val activeTableRounds = allRounds.filter { it.tableNumber == activeTable }
+
+        binding.chipHistoryActiveTable.text = "Meja $activeTable (${activeTableRounds.size} ronde)"
+        binding.chipHistoryAllTables.text = "Semua Meja (${allRounds.size} ronde)"
+
+        val expectedFilterChip = if (state.scoreHistoryOnlyActiveTable) {
+            R.id.chipHistoryActiveTable
+        } else {
+            R.id.chipHistoryAllTables
+        }
+        if (binding.cgHistoryTableFilter.checkedChipId != expectedFilterChip) {
+            binding.cgHistoryTableFilter.check(expectedFilterChip)
+        }
+
+        val displayedRounds = if (state.scoreHistoryOnlyActiveTable) {
+            activeTableRounds
+        } else {
+            allRounds
+        }
+
+        binding.tvHistoryHeader.text = if (state.scoreHistoryOnlyActiveTable) {
+            "Riwayat Skor Meja $activeTable"
+        } else {
+            "Riwayat Skor Semua Meja"
+        }
+
+        if (displayedRounds.isEmpty()) {
+            binding.rvRoundHistory.isVisible = false
+            binding.tvEmptyRoundHistory.isVisible = true
+            binding.tvEmptyRoundHistory.text = if (state.scoreHistoryOnlyActiveTable) {
+                "Belum ada skor ronde tercatat pada Meja $activeTable."
+            } else {
+                "Belum ada skor ronde tercatat pada event ini."
+            }
+        } else {
+            binding.tvEmptyRoundHistory.isVisible = false
+            binding.rvRoundHistory.isVisible = true
+            roundAdapter.submitData(
+                newRounds = displayedRounds,
+                playersMap = state.selectedEventPlayers.associateBy { it.id },
+                activeEditId = state.scoreForm.editingRoundId,
+            )
+        }
     }
 
     private fun confirmDeleteRound(round: MatchRoundScore) {

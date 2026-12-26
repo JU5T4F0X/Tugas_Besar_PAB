@@ -75,6 +75,56 @@
                     app:singleSelection="true" />
             </HorizontalScrollView>
 
+            <!-- Kartu Pengunci Jika Pemain di Meja Aktif Belum Lengkap 4 Kursi -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardTableIncomplete"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:visibility="gone"
+                app:cardBackgroundColor="@color/pure_white"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/gold"
+                app:strokeWidth="1.5dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <TextView
+                        android:id="@+id/tvIncompleteTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Pemain Meja Belum Lengkap"
+                        android:textColor="@color/ink_dark"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvIncompleteDesc"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:lineSpacingExtra="3dp"
+                        android:textColor="@color/ink_muted"
+                        android:textSize="13sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnAssignTablePlayers"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginTop="14dp"
+                        android:text="Tetapkan Pemain Meja Ini"
+                        android:textAllCaps="false"
+                        app:backgroundTint="@color/jade"
+                        app:cornerRadius="12dp"
+                        app:icon="@drawable/ic_nav_players" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
             <!-- Kartu Form Input / Edit Skor HKOS -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardScoreInput"
@@ -133,6 +183,20 @@
                             android:textColor="@color/error_red"
                             android:visibility="gone" />
                     </LinearLayout>
+
+                    <!-- Ringkasan 4 Pemain yang Duduk di Meja Aktif Beserta Poin Sementara -->
+                    <TextView
+                        android:id="@+id/tvActiveTableRoster"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_tag_subtle"
+                        android:fontFeatureSettings="tnum"
+                        android:lineSpacingExtra="3dp"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="8dp"
+                        android:textColor="@color/ink_dark"
+                        android:textSize="12sp" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -268,7 +332,72 @@
                                 app:singleSelection="true" />
                         </LinearLayout>
 
-                        <!-- Stepper Jumlah Fan -->
+                        <!-- Kombinasi Kemenangan sesuai Cheatsheet Mahjongyuks (Fan dihitung otomatis) -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="Kombinasi Kemenangan"
+                                android:textColor="@color/ink_dark"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnClearHands"
+                                style="@style/Widget.Material3.Button.TextButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="44dp"
+                                android:text="Reset Kombinasi"
+                                android:textAllCaps="false"
+                                android:textColor="@color/ink_muted"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Ketuk semua kombinasi yang dimiliki pemenang. Kombinasi yang bertentangan dilepas otomatis."
+                            android:textColor="@color/ink_muted"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="Mahjong Hands"
+                            android:textColor="@color/jade_deep"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/cgRegularHands"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Special Winning Hands"
+                            android:textColor="@color/gold_deep"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/cgSpecialHands"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp" />
+
+                        <!-- Ringkasan Total Fan Otomatis -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -282,33 +411,34 @@
                             <LinearLayout
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
+                                android:layout_marginEnd="10dp"
                                 android:layout_weight="1"
                                 android:orientation="vertical">
 
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="Jumlah Fan"
+                                    android:text="Total Fan"
                                     android:textColor="@color/ink_dark"
                                     android:textSize="13sp"
                                     android:textStyle="bold" />
 
                                 <TextView
-                                    android:id="@+id/tvFanFormulaHint"
-                                    android:layout_width="wrap_content"
+                                    android:id="@+id/tvFanBreakdown"
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
+                                    android:textColor="@color/ink_muted"
+                                    android:textSize="12sp" />
+
+                                <TextView
+                                    android:id="@+id/tvFanFormulaHint"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
                                     android:textColor="@color/jade_deep"
                                     android:textSize="12sp" />
                             </LinearLayout>
-
-                            <ImageButton
-                                android:id="@+id/btnFanMinus"
-                                android:layout_width="38dp"
-                                android:layout_height="38dp"
-                                android:background="?attr/selectableItemBackgroundBorderless"
-                                android:contentDescription="Kurangi Fan"
-                                android:src="@drawable/ic_remove"
-                                app:tint="@color/jade_deep" />
 
                             <TextView
                                 android:id="@+id/tvFanValue"
@@ -318,19 +448,10 @@
                                 android:fontFeatureSettings="tnum"
                                 android:paddingHorizontal="12dp"
                                 android:paddingVertical="6dp"
-                                android:text="3 Fan"
+                                android:text="0 Fan"
                                 android:textColor="@color/gold_deep"
                                 android:textSize="15sp"
                                 android:textStyle="bold" />
-
-                            <ImageButton
-                                android:id="@+id/btnFanPlus"
-                                android:layout_width="38dp"
-                                android:layout_height="38dp"
-                                android:background="?attr/selectableItemBackgroundBorderless"
-                                android:contentDescription="Tambah Fan"
-                                android:src="@drawable/ic_add"
-                                app:tint="@color/jade_deep" />
                         </LinearLayout>
                     </LinearLayout>
 
@@ -381,11 +502,48 @@
                 android:textSize="18sp"
                 android:textStyle="bold" />
 
+            <!-- Filter Riwayat Skor Berdasarkan Meja Aktif vs Semua Meja -->
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/cgHistoryTableFilter"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                app:selectionRequired="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipHistoryActiveTable"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="Meja Aktif" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipHistoryAllTables"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Semua Meja" />
+            </com.google.android.material.chip.ChipGroup>
+
+            <TextView
+                android:id="@+id/tvEmptyRoundHistory"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_tag_subtle"
+                android:padding="14dp"
+                android:text="Belum ada ronde tercatat pada meja ini."
+                android:textColor="@color/ink_muted"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rvRoundHistory"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="8dp"
                 android:nestedScrollingEnabled="false" />
         </LinearLayout>
     </LinearLayout>

@@ -1,10 +1,12 @@
 package com.example.tubespabaplikasiskormahjongyuks.ui.admin.events
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
@@ -23,9 +25,13 @@ import com.example.tubespabaplikasiskormahjongyuks.databinding.DialogEventFormBi
 import com.example.tubespabaplikasiskormahjongyuks.databinding.FragmentAdminEventsBinding
 import com.example.tubespabaplikasiskormahjongyuks.ui.admin.AdminUiState
 import com.example.tubespabaplikasiskormahjongyuks.ui.admin.AdminViewModel
+import com.example.tubespabaplikasiskormahjongyuks.ui.common.EventDateFormatter
 import com.example.tubespabaplikasiskormahjongyuks.ui.common.ImageLoaderHelper
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.timepicker.MaterialTimePicker
+import com.google.android.material.timepicker.TimeFormat
 import kotlinx.coroutines.launch
 
 class AdminEventsFragment : Fragment() {
@@ -171,9 +177,11 @@ class AdminEventsFragment : Fragment() {
                     binding.stateView.layoutStateRoot.isVisible = false
                     binding.rvEvents.isVisible = true
                     val rows = filtered.map { ev ->
+                        val evPlayers = state.allPlayers.filter { it.eventId == ev.id }
                         EventRowUi(
                             event = ev,
-                            playerCount = state.allPlayers.count { it.eventId == ev.id },
+                            tableCount = ev.effectiveTableCount(evPlayers),
+                            playerCount = evPlayers.size,
                             roundCount = state.allRounds.count { it.eventId == ev.id },
                         )
                     }
@@ -196,9 +204,50 @@ class AdminEventsFragment : Fragment() {
 
         formBinding.etEventName.setText(form.title)
         formBinding.etEventDate.setText(form.eventDate)
+        formBinding.etStartTime.setText(form.startTime)
+        formBinding.etEndTime.setText(form.endTime)
         formBinding.etEventLocation.setText(form.location)
         formBinding.etMinFan.setText(form.minFanText)
         formBinding.etMaxFan.setText(form.maxFanText)
+        renderTableStepper(formBinding, form.totalTables)
+
+        val openCalendarClick = View.OnClickListener {
+            openEventDatePicker(formBinding)
+        }
+        formBinding.etEventDate.setOnClickListener(openCalendarClick)
+        formBinding.tilEventDate.setOnClickListener(openCalendarClick)
+        formBinding.tilEventDate.setEndIconOnClickListener(openCalendarClick)
+
+        val openStartTimeClick = View.OnClickListener {
+            openEventTimePicker(formBinding, isStartTime = true)
+        }
+        formBinding.etStartTime.setOnClickListener(openStartTimeClick)
+        formBinding.tilStartTime.setOnClickListener(openStartTimeClick)
+        formBinding.tilStartTime.setEndIconOnClickListener(openStartTimeClick)
+
+        val openEndTimeClick = View.OnClickListener {
+            openEventTimePicker(formBinding, isStartTime = false)
+        }
+        formBinding.etEndTime.setOnClickListener(openEndTimeClick)
+        formBinding.tilEndTime.setOnClickListener(openEndTimeClick)
+        formBinding.tilEndTime.setEndIconOnClickListener(openEndTimeClick)
+
+        formBinding.btnEventTableMinus.setOnClickListener {
+            val cur = viewModel.uiState.value.eventForm.totalTables
+            if (cur > 1) {
+                val next = cur - 1
+                viewModel.updateEventForm { it.copy(totalTables = next, tableCountError = null) }
+                renderTableStepper(formBinding, next)
+            }
+        }
+        formBinding.btnEventTablePlus.setOnClickListener {
+            val cur = viewModel.uiState.value.eventForm.totalTables
+            if (cur < 30) {
+                val next = cur + 1
+                viewModel.updateEventForm { it.copy(totalTables = next, tableCountError = null) }
+                renderTableStepper(formBinding, next)
+            }
+        }
 
         when (form.status) {
             EventStatus.ONGOING -> formBinding.chipFormOngoing.isChecked = true
@@ -232,6 +281,8 @@ class AdminEventsFragment : Fragment() {
                 it.copy(
                     title = formBinding.etEventName.text?.toString().orEmpty(),
                     eventDate = formBinding.etEventDate.text?.toString().orEmpty(),
+                    startTime = formBinding.etStartTime.text?.toString().orEmpty(),
+                    endTime = formBinding.etEndTime.text?.toString().orEmpty(),
                     location = formBinding.etEventLocation.text?.toString().orEmpty(),
                     minFanText = formBinding.etMinFan.text?.toString().orEmpty(),
                     maxFanText = formBinding.etMaxFan.text?.toString().orEmpty(),
@@ -250,6 +301,111 @@ class AdminEventsFragment : Fragment() {
         dialog.show()
     }
 
+    private fun openEventDatePicker(formBinding: DialogEventFormBinding) {
+        if (childFragmentManager.findFragmentByTag(DATE_PICKER_TAG) != null) return
+
+        formBinding.root.clearFocus()
+        val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow(formBinding.root.windowToken, 0)
+
+        val currentText = formBinding.etEventDate.text?.toString().orEmpty()
+        val initialSelection = EventDateFormatter.parseToUtcMillisOrNull(currentText)
+            ?: MaterialDatePicker.todayInUtcMilliseconds()
+
+        val picker = MaterialDatePicker.Builder.datePicker()
+            .setTitleText("Pilih Tanggal Pertandingan")
+            .setPositiveButtonText("Pilih Tanggal")
+            .setNegativeButtonText("Batal")
+            .setInputMode(MaterialDatePicker.INPUT_MODE_CALENDAR)
+            .setSelection(initialSelection)
+            .build()
+
+        picker.addOnPositiveButtonClickListener { selectedUtcMillis ->
+            val standardizedDate = EventDateFormatter.formatUtcMillis(selectedUtcMillis)
+            formBinding.etEventDate.setText(standardizedDate)
+            formBinding.tilEventDate.error = null
+            viewModel.updateEventForm {
+                it.copy(
+                    eventDate = standardizedDate,
+                    dateError = null,
+                )
+            }
+        }
+
+        picker.show(childFragmentManager, DATE_PICKER_TAG)
+    }
+
+    private fun openEventTimePicker(formBinding: DialogEventFormBinding, isStartTime: Boolean) {
+        val tag = if (isStartTime) START_TIME_PICKER_TAG else END_TIME_PICKER_TAG
+        if (childFragmentManager.findFragmentByTag(tag) != null) return
+
+        formBinding.root.clearFocus()
+        val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow(formBinding.root.windowToken, 0)
+
+        val currentRaw = if (isStartTime) {
+            formBinding.etStartTime.text?.toString().orEmpty()
+        } else {
+            formBinding.etEndTime.text?.toString().orEmpty()
+        }
+        val (initHour, initMinute) = EventDateFormatter.parseHourMinuteOrDefault(
+            raw = currentRaw,
+            defaultHour = if (isStartTime) 13 else 16,
+            defaultMinute = 0,
+        )
+
+        val picker = MaterialTimePicker.Builder()
+            .setTimeFormat(TimeFormat.CLOCK_24H)
+            .setInputMode(MaterialTimePicker.INPUT_MODE_CLOCK)
+            .setHour(initHour)
+            .setMinute(initMinute)
+            .setTitleText(if (isStartTime) "Pilih Jam Mulai (24 Jam)" else "Pilih Jam Selesai (24 Jam)")
+            .setPositiveButtonText("Pilih Jam")
+            .setNegativeButtonText("Batal")
+            .build()
+
+        picker.addOnPositiveButtonClickListener {
+            val formatted = EventDateFormatter.formatTime24h(picker.hour, picker.minute)
+            val newStart = if (isStartTime) formatted else formBinding.etStartTime.text?.toString().orEmpty()
+            val newEnd = if (isStartTime) formBinding.etEndTime.text?.toString().orEmpty() else formatted
+
+            if (isStartTime) {
+                formBinding.etStartTime.setText(formatted)
+            } else {
+                formBinding.etEndTime.setText(formatted)
+            }
+
+            val instantTimeErr = if (
+                newStart.isNotBlank() &&
+                newEnd.isNotBlank() &&
+                !EventDateFormatter.isValidTimeRange(newStart, newEnd)
+            ) {
+                "Jam selesai tidak boleh lebih awal atau sama dengan jam mulai"
+            } else {
+                null
+            }
+
+            formBinding.tvTimeError.text = instantTimeErr
+            formBinding.tvTimeError.isVisible = instantTimeErr != null
+
+            viewModel.updateEventForm {
+                it.copy(
+                    startTime = newStart,
+                    endTime = newEnd,
+                    timeError = instantTimeErr,
+                )
+            }
+        }
+
+        picker.show(childFragmentManager, tag)
+    }
+
+    private fun renderTableStepper(formBinding: DialogEventFormBinding, tableCount: Int) {
+        formBinding.tvEventTableCount.text = "$tableCount Meja"
+        formBinding.tvTableCapacityHint.text =
+            "Kapasitas ${tableCount * 4} kursi pemain (4 mata angin/meja)"
+    }
+
     private fun refreshDialogBanner(uriString: String?) {
         val fb = activeFormBinding ?: return
         val hasImage = ImageLoaderHelper.loadUriInto(fb.ivBannerPreview, uriString)
@@ -264,9 +420,14 @@ class AdminEventsFragment : Fragment() {
         val form = state.eventForm
         fb.tilEventName.error = form.titleError
         fb.tilEventDate.error = form.dateError
+        fb.tvTimeError.text = form.timeError
+        fb.tvTimeError.isVisible = form.timeError != null
+        fb.tvTableCountError.text = form.tableCountError
+        fb.tvTableCountError.isVisible = form.tableCountError != null
         fb.tilEventLocation.error = form.locationError
         fb.tvFanError.text = form.fanError
         fb.tvFanError.isVisible = form.fanError != null
+        renderTableStepper(fb, form.totalTables)
     }
 
     private fun showDeleteDialog(event: MahjongEvent) {
@@ -288,5 +449,11 @@ class AdminEventsFragment : Fragment() {
         activeFormBinding = null
         super.onDestroyView()
         _binding = null
+    }
+
+    companion object {
+        private const val DATE_PICKER_TAG = "event_date_picker"
+        private const val START_TIME_PICKER_TAG = "event_start_time_picker"
+        private const val END_TIME_PICKER_TAG = "event_end_time_picker"
     }
 }

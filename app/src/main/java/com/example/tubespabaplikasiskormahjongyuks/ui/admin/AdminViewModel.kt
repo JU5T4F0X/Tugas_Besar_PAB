@@ -10,8 +10,11 @@ import com.example.tubespabaplikasiskormahjongyuks.data.model.SeatWind
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UiDataMode
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UserProfile
 import com.example.tubespabaplikasiskormahjongyuks.data.model.WinType
+import com.example.tubespabaplikasiskormahjongyuks.data.model.WinningHand
+import com.example.tubespabaplikasiskormahjongyuks.data.model.WinningHandCalculator
 import com.example.tubespabaplikasiskormahjongyuks.data.repository.MahjongRepository
 import com.example.tubespabaplikasiskormahjongyuks.data.repository.RemoteMahjongRepository
+import com.example.tubespabaplikasiskormahjongyuks.ui.common.EventDateFormatter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +41,9 @@ data class EventFormState(
     val editingId: Long? = null,
     val title: String = "",
     val eventDate: String = "",
+    val startTime: String = "13:00",
+    val endTime: String = "16:00",
+    val totalTables: Int = 1,
     val location: String = "",
     val bannerUri: String? = null,
     val removeBanner: Boolean = false,
@@ -46,6 +52,8 @@ data class EventFormState(
     val status: EventStatus = EventStatus.UPCOMING,
     val titleError: String? = null,
     val dateError: String? = null,
+    val timeError: String? = null,
+    val tableCountError: String? = null,
     val locationError: String? = null,
     val fanError: String? = null,
 )
@@ -66,12 +74,14 @@ data class ScoreFormState(
     val winType: WinType = WinType.ZIMO,
     val winnerPlayerId: Long? = null,
     val discarderPlayerId: Long? = null,
-    val fanCount: Int = 3,
+    val selectedHands: Set<WinningHand> = emptySet(),
+    val fanCount: Int = 0,
     val errorMessage: String? = null,
 )
 
 data class AdminUiState(
     val currentUser: UserProfile? = null,
+    val registeredUsers: List<UserProfile> = emptyList(),
     val activeTab: AdminTab = AdminTab.HOME,
     val dataMode: UiDataMode = UiDataMode.NORMAL,
     val events: List<MahjongEvent> = emptyList(),
@@ -82,6 +92,7 @@ data class AdminUiState(
     val eventStatusFilter: EventStatus? = null,
     val playersSubView: PlayersSubView = PlayersSubView.TABLES,
     val leaderboardSearchQuery: String = "",
+    val scoreHistoryOnlyActiveTable: Boolean = true,
     val eventForm: EventFormState = EventFormState(),
     val playerForm: PlayerFormState = PlayerFormState(),
     val scoreForm: ScoreFormState = ScoreFormState(),
@@ -136,6 +147,7 @@ private data class LocalControlsState(
     val eventStatusFilter: EventStatus? = null,
     val playersSubView: PlayersSubView = PlayersSubView.TABLES,
     val leaderboardSearchQuery: String = "",
+    val scoreHistoryOnlyActiveTable: Boolean = true,
     val eventForm: EventFormState = EventFormState(),
     val playerForm: PlayerFormState = PlayerFormState(),
     val scoreForm: ScoreFormState = ScoreFormState(),
@@ -151,35 +163,49 @@ class AdminViewModel(
 
     private val controls = MutableStateFlow(LocalControlsState())
 
+    @Suppress("UNCHECKED_CAST")
     val uiState: StateFlow<AdminUiState> = combine(
         repository.currentUser,
+        repository.registeredUsers,
         repository.events,
         repository.players,
         repository.rounds,
         controls,
-    ) { user, events, players, rounds, ctrl ->
+    ) { values ->
+        val user = values[0] as UserProfile?
+        val registeredUsers = values[1] as List<UserProfile>
+        val events = values[2] as List<MahjongEvent>
+        val players = values[3] as List<EventPlayer>
+        val rounds = values[4] as List<MatchRoundScore>
+        val ctrl = values[5] as LocalControlsState
+
         val resolvedEvent = events.firstOrNull { it.id == ctrl.selectedEventId }
             ?: events.firstOrNull { it.status == EventStatus.ONGOING }
             ?: events.firstOrNull()
 
-        val tableNumbers = players
-            .filter { it.eventId == resolvedEvent?.id }
-            .map { it.tableNumber }
-            .distinct()
-            .sorted()
+        val evPlayers = players.filter { it.eventId == resolvedEvent?.id }
+        val totalTables = resolvedEvent?.effectiveTableCount(evPlayers) ?: 1
+        val configuredTables = (1..totalTables).toList()
 
-        val activeTable = if (ctrl.scoreForm.tableNumber in tableNumbers) {
+        val activeTable = if (ctrl.scoreForm.tableNumber in configuredTables) {
             ctrl.scoreForm.tableNumber
         } else {
-            tableNumbers.firstOrNull() ?: 1
+            configuredTables.firstOrNull { t -> evPlayers.count { it.tableNumber == t } == 4 }
+                ?: configuredTables.firstOrNull()
+                ?: 1
         }
 
-        val clampedFan = resolvedEvent?.let { ev ->
-            ctrl.scoreForm.fanCount.coerceIn(ev.minFan, ev.maxFan)
-        } ?: ctrl.scoreForm.fanCount
+        // Total Fan dihitung otomatis dari kombinasi kemenangan yang dipilih admin
+        val maxFan = resolvedEvent?.maxFan ?: 13
+        val computedFan = if (ctrl.scoreForm.selectedHands.isEmpty() && ctrl.scoreForm.editingRoundId != null) {
+            ctrl.scoreForm.fanCount
+        } else {
+            WinningHandCalculator.effectiveFan(ctrl.scoreForm.selectedHands, maxFan)
+        }
 
         AdminUiState(
             currentUser = user,
+            registeredUsers = registeredUsers,
             activeTab = ctrl.activeTab,
             dataMode = ctrl.dataMode,
             events = events,
@@ -190,11 +216,12 @@ class AdminViewModel(
             eventStatusFilter = ctrl.eventStatusFilter,
             playersSubView = ctrl.playersSubView,
             leaderboardSearchQuery = ctrl.leaderboardSearchQuery,
+            scoreHistoryOnlyActiveTable = ctrl.scoreHistoryOnlyActiveTable,
             eventForm = ctrl.eventForm,
             playerForm = ctrl.playerForm,
             scoreForm = ctrl.scoreForm.copy(
                 tableNumber = activeTable,
-                fanCount = clampedFan,
+                fanCount = computedFan,
             ),
             pendingDeleteEvent = ctrl.pendingDeleteEvent,
             pendingDeletePlayer = ctrl.pendingDeletePlayer,
@@ -238,15 +265,17 @@ class AdminViewModel(
 
     fun selectEvent(eventId: Long) {
         val event = repository.events.value.firstOrNull { it.id == eventId }
-        val firstTable = repository.players.value
-            .filter { it.eventId == eventId }
-            .minOfOrNull { it.tableNumber } ?: 1
+        val evPlayers = repository.players.value.filter { it.eventId == eventId }
+        val totalTables = event?.effectiveTableCount(evPlayers) ?: 1
+        val firstReadyTable = (1..totalTables).firstOrNull { t ->
+            evPlayers.count { it.tableNumber == t } == 4
+        } ?: 1
 
         controls.update { state ->
             state.copy(
                 selectedEventId = eventId,
                 scoreForm = ScoreFormState(
-                    tableNumber = firstTable,
+                    tableNumber = firstReadyTable,
                     fanCount = event?.minFan ?: 3,
                 ),
             )
@@ -308,13 +337,18 @@ class AdminViewModel(
     }
 
     fun openEditEventForm(event: MahjongEvent) {
+        val standardizedDate = EventDateFormatter.normalizeOrNull(event.eventDate).orEmpty()
+        val evPlayers = repository.players.value.filter { it.eventId == event.id }
         controls.update { state ->
             state.copy(
                 eventForm = EventFormState(
                     isOpen = true,
                     editingId = event.id,
                     title = event.title,
-                    eventDate = event.eventDate,
+                    eventDate = standardizedDate,
+                    startTime = event.startTime,
+                    endTime = event.endTime,
+                    totalTables = event.effectiveTableCount(evPlayers),
                     location = event.location,
                     bannerUri = event.bannerUri,
                     removeBanner = false,
@@ -341,7 +375,39 @@ class AdminViewModel(
             form.title.trim().length < 3 -> "Nama event minimal 3 karakter"
             else -> null
         }
-        val dateErr = if (form.eventDate.trim().isBlank()) "Tanggal event wajib diisi" else null
+        val normalizedDate = EventDateFormatter.normalizeOrNull(form.eventDate)
+        val dateErr = when {
+            form.eventDate.trim().isBlank() -> "Tanggal pertandingan wajib dipilih"
+            normalizedDate == null -> "Pilih tanggal pertandingan melalui kalender"
+            else -> null
+        }
+
+        val startMinutes = EventDateFormatter.parseTimeMinutesOrNull(form.startTime)
+        val endMinutes = EventDateFormatter.parseTimeMinutesOrNull(form.endTime)
+        val timeErr = when {
+            form.startTime.isBlank() || form.endTime.isBlank() ->
+                "Jam mulai dan jam selesai wajib dipilih"
+            startMinutes == null || endMinutes == null ->
+                "Format jam harus 24 jam (contoh 13:00)"
+            endMinutes <= startMinutes ->
+                "Jam selesai tidak boleh lebih awal atau sama dengan jam mulai"
+            else -> null
+        }
+
+        val maxOccupiedTable = if (form.editingId != null) {
+            repository.players.value
+                .filter { it.eventId == form.editingId }
+                .maxOfOrNull { it.tableNumber } ?: 0
+        } else {
+            0
+        }
+        val tableErr = when {
+            form.totalTables !in 1..30 -> "Jumlah meja harus antara 1 sampai 30"
+            form.totalTables < maxOccupiedTable ->
+                "Tidak dapat dikurangi ke ${form.totalTables} meja karena Meja $maxOccupiedTable sudah terisi pemain"
+            else -> null
+        }
+
         val locErr = if (form.location.trim().isBlank()) "Lokasi pertandingan wajib diisi" else null
 
         val minFan = form.minFanText.trim().toIntOrNull()
@@ -354,12 +420,14 @@ class AdminViewModel(
             else -> null
         }
 
-        if (titleErr != null || dateErr != null || locErr != null || fanErr != null) {
+        if (titleErr != null || dateErr != null || timeErr != null || tableErr != null || locErr != null || fanErr != null) {
             controls.update {
                 it.copy(
                     eventForm = form.copy(
                         titleError = titleErr,
                         dateError = dateErr,
+                        timeError = timeErr,
+                        tableCountError = tableErr,
                         locationError = locErr,
                         fanError = fanErr,
                     )
@@ -372,7 +440,10 @@ class AdminViewModel(
             val result = repository.upsertEvent(
                 id = form.editingId,
                 title = form.title,
-                eventDate = form.eventDate,
+                eventDate = normalizedDate!!,
+                startTime = form.startTime.trim(),
+                endTime = form.endTime.trim(),
+                totalTables = form.totalTables,
                 location = form.location,
                 bannerUri = form.bannerUri,
                 removeBanner = form.removeBanner,
@@ -442,6 +513,40 @@ class AdminViewModel(
         controls.update { it.copy(leaderboardSearchQuery = query) }
     }
 
+    fun setScoreHistoryOnlyActiveTable(onlyActive: Boolean) {
+        controls.update { it.copy(scoreHistoryOnlyActiveTable = onlyActive) }
+    }
+
+    fun addTableToSelectedEvent() {
+        val event = uiState.value.selectedEvent ?: return
+        val evPlayers = uiState.value.selectedEventPlayers
+        val nextTableCount = (event.effectiveTableCount(evPlayers) + 1).coerceAtMost(30)
+        viewModelScope.launch {
+            val res = repository.upsertEvent(
+                id = event.id,
+                title = event.title,
+                eventDate = event.eventDate,
+                startTime = event.startTime,
+                endTime = event.endTime,
+                totalTables = nextTableCount,
+                location = event.location,
+                bannerUri = event.bannerUri,
+                removeBanner = false,
+                minFan = event.minFan,
+                maxFan = event.maxFan,
+                status = event.status,
+            )
+            res.fold(
+                onSuccess = {
+                    postSnackbar("Meja $nextTableCount berhasil dibuka pada event \"${event.title}\".")
+                },
+                onFailure = { err ->
+                    postSnackbar(err.message ?: "Gagal menambah meja baru.")
+                },
+            )
+        }
+    }
+
     fun openAddPlayerForm(
         switchToPlayersTab: Boolean = false,
         suggestedTable: Int? = null,
@@ -449,7 +554,8 @@ class AdminViewModel(
     ) {
         val current = uiState.value
         val eventPlayers = current.selectedEventPlayers
-        val table = suggestedTable ?: findFirstIncompleteTable(eventPlayers)
+        val maxConfigured = current.selectedEvent?.effectiveTableCount(eventPlayers) ?: 1
+        val table = suggestedTable ?: findFirstIncompleteTable(eventPlayers, maxConfigured)
         val occupied = eventPlayers.filter { it.tableNumber == table }.map { it.seatWind }.toSet()
         val wind = suggestedWind ?: SeatWind.entries.firstOrNull { it !in occupied } ?: SeatWind.EAST
 
@@ -555,6 +661,17 @@ class AdminViewModel(
         }
     }
 
+    /** Admin menekan tombol kombinasi: pilih atau lepas, kombinasi bertentangan dilepas otomatis. */
+    fun toggleWinningHand(hand: WinningHand) {
+        updateScoreForm { form ->
+            form.copy(selectedHands = WinningHandCalculator.toggle(form.selectedHands, hand))
+        }
+    }
+
+    fun clearWinningHands() {
+        updateScoreForm { it.copy(selectedHands = emptySet()) }
+    }
+
     fun startEditRound(round: MatchRoundScore) {
         controls.update { state ->
             state.copy(
@@ -567,7 +684,8 @@ class AdminViewModel(
                     winType = round.winType,
                     winnerPlayerId = round.winnerPlayerId,
                     discarderPlayerId = round.discarderPlayerId,
-                    fanCount = round.fanCount.coerceAtLeast(1),
+                    selectedHands = round.winningHands.toSet(),
+                    fanCount = round.fanCount,
                     errorMessage = null,
                 ),
             )
@@ -597,6 +715,19 @@ class AdminViewModel(
             return
         }
         val form = current.scoreForm
+        if (form.winType != WinType.DRAW) {
+            val validationError = when {
+                form.selectedHands.isEmpty() && form.editingRoundId == null ->
+                    "Pilih kombinasi kemenangan pemain terlebih dahulu."
+                form.fanCount < event.minFan ->
+                    "Kombinasi baru ${form.fanCount} Fan. Event ini mensyaratkan minimal ${event.minFan} Fan untuk menang."
+                else -> null
+            }
+            if (validationError != null) {
+                controls.update { it.copy(scoreForm = it.scoreForm.copy(errorMessage = validationError)) }
+                return
+            }
+        }
         viewModelScope.launch {
             val result = repository.upsertRoundScore(
                 id = form.editingRoundId,
@@ -607,6 +738,7 @@ class AdminViewModel(
                 winnerPlayerId = form.winnerPlayerId,
                 discarderPlayerId = form.discarderPlayerId,
                 fanCount = form.fanCount,
+                winningHands = if (form.winType == WinType.DRAW) emptyList() else form.selectedHands.sortedBy { it.ordinal },
             )
             result.fold(
                 onSuccess = { saved ->
@@ -683,13 +815,12 @@ class AdminViewModel(
         repository.logout()
     }
 
-    private fun findFirstIncompleteTable(players: List<EventPlayer>): Int {
-        if (players.isEmpty()) return 1
+    private fun findFirstIncompleteTable(players: List<EventPlayer>, totalTables: Int): Int {
         val byTable = players.groupBy { it.tableNumber }
-        val maxTable = byTable.keys.maxOrNull() ?: 1
-        for (t in 1..maxTable) {
+        val limit = maxOf(totalTables, byTable.keys.maxOrNull() ?: 1)
+        for (t in 1..limit) {
             if ((byTable[t]?.size ?: 0) < 4) return t
         }
-        return maxTable + 1
+        return (limit + 1).coerceAtMost(30)
     }
 }

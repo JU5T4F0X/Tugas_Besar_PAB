@@ -8,6 +8,7 @@ import com.example.tubespabaplikasiskormahjongyuks.data.model.SeatWind
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UserProfile
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UserRole
 import com.example.tubespabaplikasiskormahjongyuks.data.model.WinType
+import com.example.tubespabaplikasiskormahjongyuks.data.model.WinningHand
 import com.google.gson.annotations.SerializedName
 
 /**
@@ -47,6 +48,7 @@ data class ScoreUpsertRequest(
     @SerializedName("winner_player_id") val winnerPlayerId: Long?,
     @SerializedName("discarder_player_id") val discarderPlayerId: Long?,
     @SerializedName("fan_count") val fanCount: Int,
+    @SerializedName("winning_hands") val winningHands: String,
 )
 
 data class AuthPayloadDto(
@@ -75,6 +77,9 @@ data class EventDto(
     @SerializedName("created_by") val createdBy: Long,
     @SerializedName("title") val title: String,
     @SerializedName("event_date") val eventDate: String,
+    @SerializedName("start_time") val startTime: String? = null,
+    @SerializedName("end_time") val endTime: String? = null,
+    @SerializedName("total_tables") val totalTables: Int? = null,
     @SerializedName("location") val location: String,
     @SerializedName("banner_url") val bannerUrl: String?,
     @SerializedName("min_fan") val minFan: Int,
@@ -87,6 +92,9 @@ data class EventDto(
         createdBy = createdBy,
         title = title,
         eventDate = eventDate,
+        startTime = startTime?.trim()?.ifBlank { "13:00" } ?: "13:00",
+        endTime = endTime?.trim()?.ifBlank { "16:00" } ?: "16:00",
+        totalTables = (totalTables ?: 1).coerceAtLeast(1),
         location = location,
         bannerUri = bannerUrl,
         minFan = minFan,
@@ -134,6 +142,7 @@ data class ScoreDto(
     @SerializedName("points_delta") val pointsDelta: Int,
     @SerializedName("loser_payment_each") val loserPaymentEach: Int,
     @SerializedName("opponent_ids") val opponentIds: List<Long>?,
+    @SerializedName("winning_hands") val winningHands: String? = null,
     @SerializedName("created_at") val createdAt: String?,
 ) {
     fun toDomain(): MatchRoundScore {
@@ -162,6 +171,7 @@ data class ScoreDto(
             loserPaymentEach = loserPaymentEach,
             opponentIdsAtRound = opponentIds ?: emptyList(),
             recordedAt = timePart,
+            winningHands = WinningHand.parseCodes(winningHands),
         )
     }
 }

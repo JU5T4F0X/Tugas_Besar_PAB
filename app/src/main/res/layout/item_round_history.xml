@@ -59,6 +59,15 @@
                     android:textStyle="bold" />
 
                 <TextView
+                    android:id="@+id/tvRoundHands"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="@color/jade_deep"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
+
+                <TextView
                     android:id="@+id/tvRoundLoserDetail"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

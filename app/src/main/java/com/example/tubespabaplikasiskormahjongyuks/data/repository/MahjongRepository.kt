@@ -9,6 +9,7 @@ import com.example.tubespabaplikasiskormahjongyuks.data.model.SeatWind
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UserProfile
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UserRole
 import com.example.tubespabaplikasiskormahjongyuks.data.model.WinType
+import com.example.tubespabaplikasiskormahjongyuks.data.model.WinningHand
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +24,7 @@ import java.time.format.DateTimeFormatter
  */
 interface MahjongRepository {
     val currentUser: StateFlow<UserProfile?>
+    val registeredUsers: StateFlow<List<UserProfile>>
     val events: StateFlow<List<MahjongEvent>>
     val players: StateFlow<List<EventPlayer>>
     val rounds: StateFlow<List<MatchRoundScore>>
@@ -38,6 +40,9 @@ interface MahjongRepository {
         id: Long?,
         title: String,
         eventDate: String,
+        startTime: String,
+        endTime: String,
+        totalTables: Int,
         location: String,
         bannerUri: String?,
         removeBanner: Boolean,
@@ -67,6 +72,7 @@ interface MahjongRepository {
         winnerPlayerId: Long?,
         discarderPlayerId: Long?,
         fanCount: Int,
+        winningHands: List<WinningHand> = emptyList(),
     ): Result<MatchRoundScore>
 
     suspend fun deleteRoundScore(roundId: Long): Result<Unit>
@@ -83,6 +89,9 @@ object InMemoryMahjongRepository : MahjongRepository {
 
     private val _currentUser = MutableStateFlow<UserProfile?>(null)
     override val currentUser: StateFlow<UserProfile?> = _currentUser.asStateFlow()
+
+    private val _registeredUsers = MutableStateFlow<List<UserProfile>>(emptyList())
+    override val registeredUsers: StateFlow<List<UserProfile>> = _registeredUsers.asStateFlow()
 
     private val _events = MutableStateFlow(seedEvents())
     override val events: StateFlow<List<MahjongEvent>> = _events.asStateFlow()
@@ -126,6 +135,7 @@ object InMemoryMahjongRepository : MahjongRepository {
             avatarUri = null,
         )
         registeredUsersByEmail[emailKey] = created
+        _registeredUsers.value = registeredUsersByEmail.values.sortedBy { it.name }
         return Result.success(created)
     }
 
@@ -194,6 +204,9 @@ object InMemoryMahjongRepository : MahjongRepository {
         id: Long?,
         title: String,
         eventDate: String,
+        startTime: String,
+        endTime: String,
+        totalTables: Int,
         location: String,
         bannerUri: String?,
         removeBanner: Boolean,
@@ -209,6 +222,9 @@ object InMemoryMahjongRepository : MahjongRepository {
                 createdBy = authorId,
                 title = title.trim(),
                 eventDate = eventDate.trim(),
+                startTime = startTime.trim(),
+                endTime = endTime.trim(),
+                totalTables = totalTables.coerceIn(1, 30),
                 location = location.trim(),
                 bannerUri = finalBanner,
                 minFan = minFan,
@@ -219,6 +235,17 @@ object InMemoryMahjongRepository : MahjongRepository {
             _events.update { listOf(created) + it }
             return Result.success(created)
         } else {
+            val maxOccupied = _players.value
+                .filter { it.eventId == id }
+                .maxOfOrNull { it.tableNumber } ?: 0
+            if (totalTables < maxOccupied) {
+                return Result.failure(
+                    IllegalArgumentException(
+                        "Jumlah meja tidak dapat dikurangi menjadi $totalTables karena sudah ada pemain di Meja $maxOccupied."
+                    )
+                )
+            }
+
             var updatedEvent: MahjongEvent? = null
             _events.update { current ->
                 current.map { item ->
@@ -226,6 +253,9 @@ object InMemoryMahjongRepository : MahjongRepository {
                         item.copy(
                             title = title.trim(),
                             eventDate = eventDate.trim(),
+                            startTime = startTime.trim(),
+                            endTime = endTime.trim(),
+                            totalTables = totalTables.coerceIn(1, 30),
                             location = location.trim(),
                             bannerUri = finalBanner,
                             minFan = minFan,
@@ -305,6 +335,15 @@ object InMemoryMahjongRepository : MahjongRepository {
             currentPlayers.map { if (it.id == id) saved else it }
         }
         _players.value = recalculateScores(nextList, _rounds.value)
+        _events.update { list ->
+            list.map { ev ->
+                if (ev.id == eventId && tableNumber > ev.totalTables) {
+                    ev.copy(totalTables = tableNumber)
+                } else {
+                    ev
+                }
+            }
+        }
         return Result.success(_players.value.first { it.id == saved.id })
     }
 
@@ -329,14 +368,17 @@ object InMemoryMahjongRepository : MahjongRepository {
         winnerPlayerId: Long?,
         discarderPlayerId: Long?,
         fanCount: Int,
+        winningHands: List<WinningHand>,
     ): Result<MatchRoundScore> {
         val event = _events.value.firstOrNull { it.id == eventId }
             ?: return Result.failure(IllegalArgumentException("Pilih event terlebih dahulu."))
 
         val tablePlayers = _players.value.filter { it.eventId == eventId && it.tableNumber == tableNumber }
-        if (tablePlayers.size < 2) {
+        if (tablePlayers.size < 4) {
             return Result.failure(
-                IllegalArgumentException("Meja $tableNumber membutuhkan minimal 2 pemain terdaftar sebelum mencatat skor.")
+                IllegalArgumentException(
+                    "Meja $tableNumber harus terisi lengkap 4 pemain (Timur, Selatan, Barat, Utara) sebelum mencatat skor ronde."
+                )
             )
         }
 
@@ -397,6 +439,7 @@ object InMemoryMahjongRepository : MahjongRepository {
                 loserPaymentEach = eachPayment,
                 opponentIdsAtRound = opponents,
                 recordedAt = nowLabel,
+                winningHands = if (winType == WinType.DRAW) emptyList() else winningHands,
             )
             listOf(saved) + currentRounds
         } else {
@@ -412,6 +455,7 @@ object InMemoryMahjongRepository : MahjongRepository {
                 pointsDelta = winnerGain,
                 loserPaymentEach = eachPayment,
                 opponentIdsAtRound = opponents,
+                winningHands = if (winType == WinType.DRAW) emptyList() else winningHands,
             )
             currentRounds.map { if (it.id == id) saved else it }
         }
@@ -466,6 +510,9 @@ object InMemoryMahjongRepository : MahjongRepository {
             createdBy = 1L,
             title = "Turnamen Akhir Tahun HKOS",
             eventDate = "20 Des 2026",
+            startTime = "13:00",
+            endTime = "17:00",
+            totalTables = 2,
             location = "Mahjongyuks Club, Bandung",
             bannerUri = null,
             minFan = 3,
@@ -478,6 +525,9 @@ object InMemoryMahjongRepository : MahjongRepository {
             createdBy = 1L,
             title = "Sparring Komunitas Minggu Sore",
             eventDate = "27 Des 2026",
+            startTime = "15:00",
+            endTime = "18:00",
+            totalTables = 2,
             location = "Ruang Jade Lt. 2, Dago",
             bannerUri = null,
             minFan = 3,
@@ -490,6 +540,9 @@ object InMemoryMahjongRepository : MahjongRepository {
             createdBy = 1L,
             title = "Kualifikasi Musim Gugur",
             eventDate = "30 Nov 2026",
+            startTime = "19:00",
+            endTime = "22:00",
+            totalTables = 1,
             location = "Mahjongyuks Club, Bandung",
             bannerUri = null,
             minFan = 3,

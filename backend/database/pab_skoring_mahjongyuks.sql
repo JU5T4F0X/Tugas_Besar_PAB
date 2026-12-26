@@ -44,6 +44,9 @@ CREATE TABLE events (
     created_by BIGINT UNSIGNED NOT NULL,
     title VARCHAR(180) NOT NULL,
     event_date VARCHAR(100) NOT NULL,
+    start_time VARCHAR(10) NOT NULL DEFAULT '13:00',
+    end_time VARCHAR(10) NOT NULL DEFAULT '16:00',
+    total_tables INT NOT NULL DEFAULT 1,
     location VARCHAR(180) NOT NULL,
     banner_url VARCHAR(255) DEFAULT NULL,
     min_fan INT NOT NULL DEFAULT 3,
@@ -109,6 +112,7 @@ CREATE TABLE match_scores (
     points_delta INT NOT NULL DEFAULT 0,
     loser_payment_each INT NOT NULL DEFAULT 0,
     opponent_ids_json TEXT DEFAULT NULL,
+    winning_hands VARCHAR(512) DEFAULT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_scores_match
         FOREIGN KEY (match_id) REFERENCES matches(id)
@@ -141,28 +145,5 @@ INSERT INTO users (id, name, email, password_hash, role, avatar_url) VALUES
 (3, 'Meilin Zhou', 'meilin@mahjongyuks.id', '$2a$10$AdonnOwkx8TcywZ/.6TwieE4XBbuLEPb1SAzChdxWK2pX56taCtcS', 'user', NULL),
 (4, 'Kevin Wijaya', 'kevin@mahjongyuks.id', '$2a$10$AdonnOwkx8TcywZ/.6TwieE4XBbuLEPb1SAzChdxWK2pX56taCtcS', 'user', NULL);
 
-INSERT INTO events (id, created_by, title, event_date, location, banner_url, min_fan, max_fan, status) VALUES
-(1, 1, 'Turnamen Akhir Tahun HKOS', '20 Des 2026', 'Mahjongyuks Club, Bandung', NULL, 3, 10, 'ongoing'),
-(2, 1, 'Sparring Komunitas Minggu Sore', '27 Des 2026', 'Ruang Jade Lt. 2, Dago', NULL, 3, 8, 'upcoming'),
-(3, 1, 'Kualifikasi Musim Gugur', '30 Nov 2026', 'Mahjongyuks Club, Bandung', NULL, 3, 10, 'finished');
-
-INSERT INTO players (id, event_id, user_id, player_name, table_number, seat_wind, total_score) VALUES
-(1, 1, 2, 'Hendra Tan', 1, 'East', 24),
-(2, 1, 3, 'Meilin Zhou', 1, 'South', 24),
-(3, 1, NULL, 'Arif Pratama', 1, 'West', -8),
-(4, 1, NULL, 'Sinta Halim', 1, 'North', -40),
-(5, 1, 4, 'Kevin Wijaya', 2, 'East', -32),
-(6, 1, NULL, 'Nadia Kusuma', 2, 'South', 96),
-(7, 1, NULL, 'Rizky Saputra', 2, 'West', -32),
-(8, 1, NULL, 'Clara Gunawan', 2, 'North', -32),
-(9, 2, NULL, 'Daniel Lim', 1, 'East', 0);
-
-INSERT INTO matches (id, event_id, table_number, round_number, wind_round, status) VALUES
-(1, 1, 1, 1, 'East', 'completed'),
-(2, 1, 1, 2, 'East', 'completed'),
-(3, 1, 2, 1, 'East', 'completed');
-
-INSERT INTO match_scores (id, match_id, winner_player_id, discarder_player_id, win_type, fan_count, points_delta, loser_payment_each, opponent_ids_json) VALUES
-(1, 1, 1, NULL, 'zimo', 3, 24, 8, '[2,3,4]'),
-(2, 2, 2, 4, 'discard', 4, 32, 32, '[4]'),
-(3, 3, 6, NULL, 'zimo', 5, 96, 32, '[5,7,8]');
+-- Tabel events, players, matches, dan match_scores sengaja dibiarkan kosong
+-- agar seluruh jadwal, pembagian meja, dan skor ronde diinput murni oleh Admin melalui aplikasi.

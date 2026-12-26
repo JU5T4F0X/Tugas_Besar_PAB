@@ -81,7 +81,10 @@ interface MahjongApiService {
         @Path("id") eventId: Long,
     ): Response<ApiResponse<Any?>>
 
-    // 11. GET /api/events/{id}/players
+    // 11. GET /api/events/{id}/players & daftar akun pemain terdaftar untuk Admin
+    @GET("users/players")
+    suspend fun getRegisteredUsers(): Response<ApiResponse<List<UserDto>>>
+
     @GET("events/{id}/players")
     suspend fun getEventPlayers(
         @Path("id") eventId: Long,

@@ -9,6 +9,7 @@ import com.example.tubespabaplikasiskormahjongyuks.R
 import com.example.tubespabaplikasiskormahjongyuks.data.model.EventPlayer
 import com.example.tubespabaplikasiskormahjongyuks.data.model.MatchRoundScore
 import com.example.tubespabaplikasiskormahjongyuks.data.model.WinType
+import com.example.tubespabaplikasiskormahjongyuks.data.model.WinningHandCalculator
 import com.example.tubespabaplikasiskormahjongyuks.databinding.ItemUserRoundBinding
 
 /**
@@ -58,6 +59,13 @@ class UserRoundAdapter : RecyclerView.Adapter<UserRoundAdapter.ViewHolder>() {
                 WinType.ZIMO -> "$winner menang Self-Draw / Zimo (${round.fanCount} Fan)"
                 WinType.DISCARD -> "$winner menang Discard (${round.fanCount} Fan)"
                 WinType.DRAW -> "Ronde berakhir Seri (Draw)"
+            }
+
+            if (round.winType != WinType.DRAW && round.winningHands.isNotEmpty()) {
+                binding.tvUserRoundHands.isVisible = true
+                binding.tvUserRoundHands.text = WinningHandCalculator.breakdown(round.winningHands)
+            } else {
+                binding.tvUserRoundHands.isVisible = false
             }
 
             when (round.winType) {

@@ -75,7 +75,9 @@ class AdminHomeFragment : Fragment() {
     }
 
     private fun render(state: AdminUiState) {
-        val totalTables = state.allPlayers.map { it.eventId to it.tableNumber }.distinct().size
+        val totalTables = state.events.sumOf { ev ->
+            ev.effectiveTableCount(state.allPlayers.filter { it.eventId == ev.id })
+        }
         binding.tvAdminName.text = state.currentUser?.name ?: "Panitia Mahjongyuks"
         binding.tvMetricEvents.text = state.events.size.toString()
         binding.tvMetricTables.text = totalTables.toString()
@@ -141,11 +143,12 @@ class AdminHomeFragment : Fragment() {
                         EventStatus.FINISHED -> R.drawable.bg_tag_subtle
                     }
                 )
-                binding.tvActiveMeta.text = "${activeEvent.eventDate} · ${activeEvent.location} · ${activeEvent.minFan}-${activeEvent.maxFan} Fan"
+                binding.tvActiveMeta.text =
+                    "${activeEvent.scheduleLabel} · ${activeEvent.location} · ${activeEvent.minFan}-${activeEvent.maxFan} Fan"
 
-                val tableCount = state.selectedEventPlayers.map { it.tableNumber }.distinct().size
+                val tableCount = activeEvent.effectiveTableCount(state.selectedEventPlayers)
                 binding.tvActiveSummary.text =
-                    "${state.selectedEventPlayers.size} Pemain   ·   $tableCount Meja   ·   ${state.selectedEventRounds.size} Ronde"
+                    "$tableCount Meja   ·   ${state.selectedEventPlayers.size}/${tableCount * 4} Pemain   ·   ${state.selectedEventRounds.size} Ronde"
 
                 renderTopPlayers(state)
                 renderRecentRounds(state)

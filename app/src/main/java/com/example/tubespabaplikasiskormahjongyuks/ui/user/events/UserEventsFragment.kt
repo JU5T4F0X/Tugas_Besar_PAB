@@ -157,7 +157,7 @@ class UserEventsFragment : Fragment() {
                         UserEventItemUi(
                             event = ev,
                             playerCount = evPlayers.size,
-                            tableCount = evPlayers.map { it.tableNumber }.distinct().size,
+                            tableCount = ev.effectiveTableCount(evPlayers),
                             roundCount = state.allRounds.count { it.eventId == ev.id },
                         )
                     }

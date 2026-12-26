@@ -13,6 +13,7 @@ import com.example.tubespabaplikasiskormahjongyuks.ui.common.ImageLoaderHelper
 
 data class EventRowUi(
     val event: MahjongEvent,
+    val tableCount: Int,
     val playerCount: Int,
     val roundCount: Int,
 )
@@ -89,9 +90,12 @@ class EventAdapter(
                 )
             )
 
-            binding.tvEventDateAndFan.text = "${ev.eventDate} · Min ${ev.minFan} Fan / Limit ${ev.maxFan} Fan"
+            binding.tvEventDateAndFan.text =
+                "${ev.scheduleLabel} · Min ${ev.minFan} Fan / Limit ${ev.maxFan} Fan"
             binding.tvEventLocation.text = ev.location
-            binding.tvEventStats.text = "${row.playerCount} pemain · ${row.roundCount} ronde tercatat"
+            binding.tvEventStats.text =
+                "${row.tableCount} Meja · ${row.playerCount}/${row.tableCount * 4} Pemain · ${row.roundCount} Ronde"
+            binding.btnEventPlayers.text = "Meja & Pemain"
 
             binding.btnEditEvent.setOnClickListener { onEdit(ev) }
             binding.btnDeleteEvent.setOnClickListener { onDelete(ev) }

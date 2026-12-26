@@ -5,6 +5,22 @@ const { sendSuccess, sendError } = require('../utils/response');
 const VALID_WINDS = ['East', 'South', 'West', 'North'];
 
 /**
+ * Pendukung Penetapan Pemain oleh Admin: GET /api/users/players (Token: Admin)
+ * Mengambil daftar akun pemain terdaftar agar Admin bisa memilih nama pemain dengan cepat ke meja.
+ */
+async function listRegisteredUsers(_req, res, next) {
+  try {
+    const pool = getPool();
+    const [users] = await pool.query(
+      "SELECT id, name, email, role, avatar_url FROM users WHERE role = 'user' ORDER BY name ASC"
+    );
+    return sendSuccess(res, 'Daftar akun pemain terdaftar berhasil diambil.', users, 200);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/**
  * Endpoint #11: GET /api/events/:id/players (Publik / Guest)
  */
 async function listEventPlayers(req, res, next) {
@@ -51,17 +67,21 @@ async function addPlayerToEvent(req, res, next) {
     if (playerName.length < 2) {
       return sendError(res, 'Nama pemain minimal 2 karakter.', 400);
     }
-    if (!Number.isInteger(tableNumber) || tableNumber < 1) {
-      return sendError(res, 'Nomor meja harus berupa angka bulat minimal 1.', 400);
+    if (!Number.isInteger(tableNumber) || tableNumber < 1 || tableNumber > 30) {
+      return sendError(res, 'Nomor meja harus berupa angka bulat antara 1 sampai 30.', 400);
     }
     if (!VALID_WINDS.includes(seatWind)) {
       return sendError(res, 'Kursi mata angin harus salah satu dari East, South, West, atau North.', 400);
     }
 
     const pool = getPool();
-    const [events] = await pool.query('SELECT id FROM events WHERE id = ? LIMIT 1', [eventId]);
+    const [events] = await pool.query('SELECT id, total_tables FROM events WHERE id = ? LIMIT 1', [eventId]);
     if (events.length === 0) {
       return sendError(res, 'Event tidak ditemukan.', 404);
+    }
+
+    if (tableNumber > Number(events[0].total_tables || 1)) {
+      await pool.query('UPDATE events SET total_tables = ? WHERE id = ?', [tableNumber, eventId]);
     }
 
     const [seatTaken] = await pool.query(
@@ -161,6 +181,10 @@ async function updatePlayer(req, res, next) {
     await pool.query(
       'UPDATE players SET player_name = ?, table_number = ?, seat_wind = ? WHERE id = ?',
       [playerName, tableNumber, seatWind, playerId]
+    );
+    await pool.query(
+      'UPDATE events SET total_tables = GREATEST(total_tables, ?) WHERE id = ?',
+      [tableNumber, current.event_id]
     );
 
     const [updated] = await pool.query('SELECT * FROM players WHERE id = ? LIMIT 1', [playerId]);
@@ -287,6 +311,7 @@ async function getEventLeaderboard(req, res, next) {
 }
 
 module.exports = {
+  listRegisteredUsers,
   listEventPlayers,
   addPlayerToEvent,
   updatePlayer,

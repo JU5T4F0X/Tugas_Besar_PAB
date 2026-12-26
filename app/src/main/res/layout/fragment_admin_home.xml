@@ -169,30 +169,17 @@
             android:paddingHorizontal="20dp"
             android:paddingTop="16dp">
 
-            <!-- Penanda Data Simulasi Lokal -->
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_tag_jade"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="10dp"
-                android:text="Terhubung ke REST API &amp; MySQL (pab_skoring_mahjongyuks) · Sinkronisasi aktif."
-                android:textColor="@color/jade_deep"
-                android:textSize="12sp" />
-
             <!-- State Loading / Error / Empty -->
             <include
                 android:id="@+id/stateView"
                 layout="@layout/view_data_state"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp" />
+                android:layout_height="wrap_content" />
 
             <LinearLayout
                 android:id="@+id/layoutNormalContent"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
                 android:orientation="vertical">
 
                 <!-- Aksi Cepat Operasional -->

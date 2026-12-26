@@ -167,7 +167,7 @@ class AdminPlayersFragment : Fragment() {
         group.removeAllViews()
         state.events.forEach { ev ->
             val chip = Chip(requireContext()).apply {
-                text = ev.title
+                text = "${ev.title} (${ev.timeRangeLabel})"
                 isCheckable = true
                 isChecked = ev.id == selectedId
                 setOnClickListener { viewModel.selectEvent(ev.id) }
@@ -177,22 +177,9 @@ class AdminPlayersFragment : Fragment() {
     }
 
     private fun renderTablesView(state: AdminUiState, eventId: Long) {
-        val grouped = state.selectedEventPlayers.groupBy { it.tableNumber }.toSortedMap()
-        if (grouped.isEmpty()) {
-            binding.layoutTablesSection.isVisible = false
-            binding.stateView.layoutStateRoot.isVisible = true
-            binding.stateView.cardLoading.isVisible = false
-            binding.stateView.cardError.isVisible = false
-            binding.stateView.cardEmpty.isVisible = true
-            binding.stateView.tvEmptyTitle.text = "Meja Pertandingan Masih Kosong"
-            binding.stateView.tvEmptyDesc.text =
-                "Tempatkan 4 pemain (Timur 東, Selatan 南, Barat 西, Utara 北) pada Meja 1 untuk memulai."
-            binding.stateView.btnEmptyAction.text = "Tambah Pemain ke Meja 1"
-            binding.stateView.btnEmptyAction.setOnClickListener {
-                viewModel.openAddPlayerForm(suggestedTable = 1, suggestedWind = SeatWind.EAST)
-            }
-            return
-        }
+        val activeEvent = state.selectedEvent ?: return
+        val totalTables = activeEvent.effectiveTableCount(state.selectedEventPlayers)
+        val grouped = state.selectedEventPlayers.groupBy { it.tableNumber }
 
         binding.stateView.layoutStateRoot.isVisible = false
         binding.layoutTablesSection.isVisible = true
@@ -200,7 +187,9 @@ class AdminPlayersFragment : Fragment() {
         val container = binding.containerTables
         container.removeAllViews()
 
-        grouped.forEach { (tableNum, tablePlayers) ->
+        for (tableNum in 1..totalTables) {
+            val tablePlayers = grouped[tableNum].orEmpty()
+            val tableRounds = state.selectedEventRounds.count { it.tableNumber == tableNum }
             val card = ItemTableCardBinding.inflate(layoutInflater, container, false)
             val isFull = tablePlayers.size == 4
             card.cardTableRoot.strokeColor = ContextCompat.getColor(
@@ -208,10 +197,20 @@ class AdminPlayersFragment : Fragment() {
                 if (isFull) R.color.gold else R.color.line_soft,
             )
             card.tvTableTitle.text = "Meja $tableNum"
-            card.tvTableSeatCount.text = "${tablePlayers.size} / 4 kursi mata angin terisi"
-            card.btnScoreTable.isVisible = tablePlayers.size >= 2
+            card.tvTableSeatCount.text = if (isFull) {
+                "4 / 4 kursi lengkap · Siap main ($tableRounds ronde tercatat)"
+            } else {
+                "${tablePlayers.size} / 4 kursi terisi · Tetapkan ${4 - tablePlayers.size} pemain lagi"
+            }
+
+            card.btnScoreTable.isVisible = true
+            card.btnScoreTable.isEnabled = isFull
+            card.btnScoreTable.alpha = if (isFull) 1.0f else 0.55f
+            card.btnScoreTable.text = if (isFull) "Catat Skor" else "${tablePlayers.size}/4 Kursi"
             card.btnScoreTable.setOnClickListener {
-                viewModel.openEventScoring(eventId, tableNum)
+                if (isFull) {
+                    viewModel.openEventScoring(eventId, tableNum)
+                }
             }
 
             val byWind = tablePlayers.associateBy { it.seatWind }
@@ -246,7 +245,7 @@ class AdminPlayersFragment : Fragment() {
                     seatRow.tvSeatPlayerName.setTextColor(
                         ContextCompat.getColor(requireContext(), R.color.ink_muted)
                     )
-                    seatRow.tvSeatWindLabel.text = "Ketuk untuk menempatkan pemain"
+                    seatRow.tvSeatWindLabel.text = "Ketuk untuk menetapkan pemain ke Meja $tableNum"
                     seatRow.tvSeatScore.text = "+ Isi"
                     seatRow.tvSeatScore.setTextColor(
                         ContextCompat.getColor(requireContext(), R.color.jade)
@@ -262,10 +261,11 @@ class AdminPlayersFragment : Fragment() {
             container.addView(card.root)
         }
 
-        val nextTable = (grouped.keys.maxOrNull() ?: 0) + 1
-        binding.btnOpenNewTable.text = "Buka Meja Baru (Meja $nextTable)"
+        val nextTable = (totalTables + 1).coerceAtMost(30)
+        binding.btnOpenNewTable.isVisible = totalTables < 30
+        binding.btnOpenNewTable.text = "Tambah Meja Baru (Meja $nextTable)"
         binding.btnOpenNewTable.setOnClickListener {
-            viewModel.openAddPlayerForm(suggestedTable = nextTable, suggestedWind = SeatWind.EAST)
+            viewModel.addTableToSelectedEvent()
         }
     }
 
@@ -354,8 +354,13 @@ class AdminPlayersFragment : Fragment() {
             }
         }
         db.btnTablePlus.setOnClickListener {
-            val cur = viewModel.uiState.value.playerForm.tableNumber
-            viewModel.updatePlayerForm { it.copy(tableNumber = cur + 1, errorMessage = null) }
+            val stateSnap = viewModel.uiState.value
+            val maxTable = (stateSnap.selectedEvent?.effectiveTableCount(stateSnap.selectedEventPlayers) ?: 1)
+                .coerceAtMost(30)
+            val cur = stateSnap.playerForm.tableNumber
+            if (cur < maxTable) {
+                viewModel.updatePlayerForm { it.copy(tableNumber = cur + 1, errorMessage = null) }
+            }
         }
         db.cgSeatWind.setOnCheckedStateChangeListener { _, checkedIds ->
             val wind = when (checkedIds.firstOrNull()) {
@@ -393,9 +398,34 @@ class AdminPlayersFragment : Fragment() {
     private fun syncPlayerDialogState(state: AdminUiState) {
         val db = playerDialogBinding ?: return
         val form = state.playerForm
+        val maxTables = state.selectedEvent?.effectiveTableCount(state.selectedEventPlayers) ?: 1
         db.tvSelectedTable.text = "Meja ${form.tableNumber}"
+        db.tvTableRangeHint.text = "Pilih dari $maxTables meja event (maks. 4 kursi/meja)"
         db.tvPlayerFormError.text = form.errorMessage
         db.tvPlayerFormError.isVisible = form.errorMessage != null
+
+        val seatedNamesLower = state.selectedEventPlayers
+            .filter { it.id != form.editingId }
+            .map { it.playerName.lowercase() }
+            .toSet()
+        val availableMembers = state.registeredUsers.filter {
+            it.name.lowercase() !in seatedNamesLower
+        }
+
+        db.layoutQuickPickMembers.isVisible = availableMembers.isNotEmpty()
+        db.cgQuickMembers.removeAllViews()
+        availableMembers.forEach { member ->
+            val chip = Chip(requireContext()).apply {
+                text = member.name
+                isCheckable = false
+                setOnClickListener {
+                    db.etPlayerName.setText(member.name)
+                    db.etPlayerName.setSelection(member.name.length)
+                    viewModel.updatePlayerForm { it.copy(playerName = member.name, errorMessage = null) }
+                }
+            }
+            db.cgQuickMembers.addView(chip)
+        }
     }
 
     private fun confirmDeletePlayer(player: EventPlayer) {

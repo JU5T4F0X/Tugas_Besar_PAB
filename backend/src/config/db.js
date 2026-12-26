@@ -23,7 +23,50 @@ function setPoolForTesting(customPool) {
   pool = customPool;
 }
 
+/**
+ * Memastikan kolom jadwal jam (start_time, end_time) dan jumlah meja (total_tables)
+ * tersedia pada tabel events di database lokal tanpa menghapus data pengguna yang sudah ada.
+ */
+async function ensureSchemaUpToDate() {
+  const activePool = getPool();
+  const [cols] = await activePool.query(
+    `SELECT COLUMN_NAME
+     FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'events'`
+  );
+  const existing = new Set(cols.map((c) => c.COLUMN_NAME));
+
+  if (!existing.has('start_time')) {
+    await activePool.query(
+      "ALTER TABLE events ADD COLUMN start_time VARCHAR(10) NOT NULL DEFAULT '13:00' AFTER event_date"
+    );
+  }
+  if (!existing.has('end_time')) {
+    await activePool.query(
+      "ALTER TABLE events ADD COLUMN end_time VARCHAR(10) NOT NULL DEFAULT '16:00' AFTER start_time"
+    );
+  }
+  if (!existing.has('total_tables')) {
+    await activePool.query(
+      'ALTER TABLE events ADD COLUMN total_tables INT NOT NULL DEFAULT 1 AFTER end_time'
+    );
+  }
+
+  const [scoreCols] = await activePool.query(
+    `SELECT COLUMN_NAME
+     FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'match_scores'`
+  );
+  const existingScoreCols = new Set(scoreCols.map((c) => c.COLUMN_NAME));
+  if (!existingScoreCols.has('winning_hands')) {
+    await activePool.query(
+      'ALTER TABLE match_scores ADD COLUMN winning_hands VARCHAR(512) DEFAULT NULL AFTER opponent_ids_json'
+    );
+  }
+}
+
 module.exports = {
   getPool,
   setPoolForTesting,
+  ensureSchemaUpToDate,
 };

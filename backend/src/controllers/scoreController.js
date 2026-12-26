@@ -30,6 +30,7 @@ function formatScoreRow(row) {
     points_delta: row.points_delta,
     loser_payment_each: row.loser_payment_each,
     opponent_ids: opponentIds,
+    winning_hands: row.winning_hands || null,
     created_at: row.created_at,
   };
 }
@@ -38,7 +39,8 @@ const SCORE_JOIN_SELECT = `
   SELECT ms.id AS score_id, ms.match_id, m.event_id, m.table_number, m.round_number,
          m.wind_round, ms.win_type, ms.winner_player_id, pw.player_name AS winner_name,
          ms.discarder_player_id, pd.player_name AS discarder_name,
-         ms.fan_count, ms.points_delta, ms.loser_payment_each, ms.opponent_ids_json, ms.created_at
+         ms.fan_count, ms.points_delta, ms.loser_payment_each, ms.opponent_ids_json,
+         ms.winning_hands, ms.created_at
   FROM match_scores ms
   INNER JOIN matches m ON m.id = ms.match_id
   LEFT JOIN players pw ON pw.id = ms.winner_player_id
@@ -158,8 +160,8 @@ async function createEventScore(req, res, next) {
 
     const [scoreResult] = await conn.query(
       `INSERT INTO match_scores
-         (match_id, winner_player_id, discarder_player_id, win_type, fan_count, points_delta, loser_payment_each, opponent_ids_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+         (match_id, winner_player_id, discarder_player_id, win_type, fan_count, points_delta, loser_payment_each, opponent_ids_json, winning_hands)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         matchResult.insertId,
         computed.winnerId,
@@ -169,6 +171,7 @@ async function createEventScore(req, res, next) {
         computed.pointsDelta,
         computed.loserPaymentEach,
         JSON.stringify(computed.opponentIds),
+        winType === 'draw' ? null : (String(req.body.winning_hands || '').trim() || null),
       ]
     );
 
@@ -206,7 +209,7 @@ async function updateScore(req, res, next) {
 
     const [existingRows] = await conn.query(
       `SELECT ms.id AS score_id, ms.match_id, ms.win_type, ms.fan_count,
-              ms.winner_player_id, ms.discarder_player_id,
+              ms.winner_player_id, ms.discarder_player_id, ms.winning_hands,
               m.event_id, m.table_number, m.wind_round,
               e.min_fan, e.max_fan
        FROM match_scores ms
@@ -266,10 +269,17 @@ async function updateScore(req, res, next) {
       [tableNumber, windRound, current.match_id]
     );
 
+    const winningHands = winType === 'draw'
+      ? null
+      : (req.body.winning_hands !== undefined
+          ? (String(req.body.winning_hands || '').trim() || null)
+          : current.winning_hands || null);
+
     await conn.query(
       `UPDATE match_scores
        SET winner_player_id = ?, discarder_player_id = ?, win_type = ?,
-           fan_count = ?, points_delta = ?, loser_payment_each = ?, opponent_ids_json = ?
+           fan_count = ?, points_delta = ?, loser_payment_each = ?, opponent_ids_json = ?,
+           winning_hands = ?
        WHERE id = ?`,
       [
         computed.winnerId,
@@ -279,6 +289,7 @@ async function updateScore(req, res, next) {
         computed.pointsDelta,
         computed.loserPaymentEach,
         JSON.stringify(computed.opponentIds),
+        winningHands,
         scoreId,
       ]
     );

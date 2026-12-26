@@ -35,8 +35,8 @@ function computeRoundResult({
     throw new Error('Tipe hasil ronde harus berupa zimo, discard, atau draw.');
   }
 
-  if (!Array.isArray(tablePlayers) || tablePlayers.length < 2) {
-    throw new Error('Meja membutuhkan minimal 2 pemain terdaftar sebelum mencatat skor.');
+  if (!Array.isArray(tablePlayers) || tablePlayers.length < 4) {
+    throw new Error('Meja harus terisi lengkap 4 pemain (Timur, Selatan, Barat, Utara) sebelum mencatat skor ronde.');
   }
 
   const playerIds = tablePlayers.map((p) => Number(p.id));

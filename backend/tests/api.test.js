@@ -35,6 +35,9 @@ function createInMemoryMysqlPool() {
         created_by: 1,
         title: 'Turnamen Akhir Tahun HKOS',
         event_date: '20 Des 2026',
+        start_time: '13:00',
+        end_time: '16:00',
+        total_tables: 1,
         location: 'Mahjongyuks Club, Bandung',
         banner_url: null,
         min_fan: 3,
@@ -111,6 +114,14 @@ function createInMemoryMysqlPool() {
       return [{ affectedRows: u ? 1 : 0 }];
     }
 
+    if (normalized.startsWith("SELECT id, name, email, role, avatar_url FROM users WHERE role = 'user'")) {
+      return [
+        state.users
+          .filter((u) => u.role === 'user')
+          .map(({ password_hash, created_at, updated_at, ...rest }) => rest),
+      ];
+    }
+
     if (normalized.includes('FROM events e') && normalized.includes('GROUP BY e.id') && !normalized.includes('WHERE e.id = ?')) {
       let list = [...state.events];
       if (normalized.includes('e.title LIKE ?')) {
@@ -121,12 +132,12 @@ function createInMemoryMysqlPool() {
       }
       const enriched = list.map((e) => {
         const evPlayers = state.players.filter((p) => p.event_id === e.id);
-        const tables = new Set(evPlayers.map((p) => p.table_number));
+        const maxTable = evPlayers.reduce((m, p) => Math.max(m, p.table_number), 0);
         const evMatches = state.matches.filter((m) => m.event_id === e.id && m.status === 'completed');
         return {
           ...e,
           player_count: evPlayers.length,
-          table_count: tables.size,
+          table_count: Math.max(e.total_tables || 1, maxTable),
           round_count: evMatches.length,
         };
       });
@@ -149,14 +160,33 @@ function createInMemoryMysqlPool() {
         created_by: params[0],
         title: params[1],
         event_date: params[2],
-        location: params[3],
-        banner_url: params[4],
-        min_fan: params[5],
-        max_fan: params[6],
-        status: params[7],
+        start_time: params[3],
+        end_time: params[4],
+        total_tables: params[5],
+        location: params[6],
+        banner_url: params[7],
+        min_fan: params[8],
+        max_fan: params[9],
+        status: params[10],
         created_at: '2026-12-24 12:00:00',
       });
       return [{ insertId: id }];
+    }
+
+    if (normalized.startsWith('SELECT id, total_tables FROM events WHERE id =')) {
+      return [state.events.filter((e) => e.id === Number(params[0]))];
+    }
+
+    if (normalized.startsWith('UPDATE events SET total_tables =')) {
+      const targetId = Number(params[1]);
+      const ev = state.events.find((x) => x.id === targetId);
+      if (ev) {
+        const nextVal = Number(params[0]);
+        ev.total_tables = normalized.includes('GREATEST')
+          ? Math.max(Number(ev.total_tables || 1), nextVal)
+          : nextVal;
+      }
+      return [{ affectedRows: ev ? 1 : 0 }];
     }
 
     if (normalized.startsWith('SELECT * FROM events WHERE id =')) {
@@ -228,6 +258,7 @@ function createInMemoryMysqlPool() {
         points_delta: params[5],
         loser_payment_each: params[6],
         opponent_ids_json: params[7],
+        winning_hands: params[8] || null,
         created_at: '2026-12-24 12:30:00',
       });
       return [{ insertId: id }];
@@ -271,6 +302,7 @@ function createInMemoryMysqlPool() {
           points_delta: ms.points_delta,
           loser_payment_each: ms.loser_payment_each,
           opponent_ids_json: ms.opponent_ids_json,
+          winning_hands: ms.winning_hands || null,
           created_at: ms.created_at,
         };
       });
@@ -387,10 +419,31 @@ test('Integrasi HTTP Express: Auth, RBAC, Multipart Upload, Skoring HKOS, Leader
     const adminToken = adminLoginJson.data.token;
     assert.equal(adminLoginJson.data.user.role, 'admin');
 
-    // 5. Admin membuat event baru beserta unggah gambar Banner (Multipart)
+    // 4b. Validasi menolak jam selesai lebih awal dari jam mulai
+    const invalidTimeRes = await fetch(`${base}/api/events`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({
+        title: 'Sesi Jam Terbalik',
+        event_date: '14 Feb 2027',
+        start_time: '16:00',
+        end_time: '13:00',
+        total_tables: 2,
+        location: 'Dago Tea House, Bandung',
+      }),
+    });
+    assert.equal(invalidTimeRes.status, 400);
+
+    // 5. Admin membuat event baru beserta jam 24h, jumlah meja, & unggah gambar Banner (Multipart)
     const form = new FormData();
     form.append('title', 'Liga Musim Semi HKOS');
     form.append('event_date', '14 Feb 2027');
+    form.append('start_time', '13:00');
+    form.append('end_time', '16:30');
+    form.append('total_tables', '3');
     form.append('location', 'Dago Tea House, Bandung');
     form.append('min_fan', '3');
     form.append('max_fan', '8');
@@ -404,6 +457,9 @@ test('Integrasi HTTP Express: Auth, RBAC, Multipart Upload, Skoring HKOS, Leader
     });
     assert.equal(createEvRes.status, 201);
     const createEvJson = await createEvRes.json();
+    assert.equal(createEvJson.data.start_time, '13:00');
+    assert.equal(createEvJson.data.end_time, '16:30');
+    assert.equal(createEvJson.data.total_tables, 3);
     assert.ok(createEvJson.data.banner_url.includes('/uploads/banners/'));
     const savedFilename = path.basename(createEvJson.data.banner_url);
     uploadedFiles.push(path.resolve(__dirname, '../uploads/banners', savedFilename));
@@ -428,12 +484,14 @@ test('Integrasi HTTP Express: Auth, RBAC, Multipart Upload, Skoring HKOS, Leader
         win_type: 'zimo',
         winner_player_id: 2,
         fan_count: 5,
+        winning_hands: 'small_three_dragons',
       }),
     });
     assert.equal(scoreRes.status, 201);
     const scoreJson = await scoreRes.json();
     assert.equal(scoreJson.data.points_delta, 96);
     assert.equal(scoreJson.data.winner_name, 'Meilin Zhou');
+    assert.equal(scoreJson.data.winning_hands, 'small_three_dragons');
 
     // 8. Guest / Publik membaca Leaderboard + Search nama pemain (?search=Meilin)
     const lbRes = await fetch(`${base}/api/events/1/leaderboard?search=Meilin`);

@@ -60,6 +60,7 @@ router.put(
 router.delete('/events/:id', verifyToken, requireAdmin, eventController.deleteEvent); // #10 Token (Admin)
 
 // 11-14. Manajemen Pemain & Pembagian Meja 4 Mata Angin
+router.get('/users/players', verifyToken, requireAdmin, playerController.listRegisteredUsers); // Daftar akun member untuk penetapan cepat
 router.get('/events/:id/players', playerController.listEventPlayers);          // #11 Publik / Guest
 router.post(
   '/events/:id/players',

@@ -115,16 +115,99 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:hint="Tanggal Pertandingan (contoh: 10 Jan 2027)"
-            app:boxBackgroundColor="@color/pure_white">
+            android:hint="Tanggal Pertandingan"
+            app:boxBackgroundColor="@color/pure_white"
+            app:endIconContentDescription="Pilih tanggal pertandingan dari kalender"
+            app:endIconDrawable="@drawable/ic_nav_event"
+            app:endIconMode="custom"
+            app:endIconTint="@color/jade_deep"
+            app:helperText="Ketuk untuk memilih tanggal dari kalender">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/etEventDate"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:inputType="text"
+                android:clickable="true"
+                android:cursorVisible="false"
+                android:focusable="false"
+                android:focusableInTouchMode="false"
+                android:inputType="none"
+                android:longClickable="false"
                 android:maxLines="1" />
         </com.google.android.material.textfield.TextInputLayout>
+
+        <!-- Jam Mulai & Jam Selesai Sejajar (Format 24 Jam Standar) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/tilStartTime"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:hint="Jam Mulai (24j)"
+                app:boxBackgroundColor="@color/pure_white"
+                app:endIconContentDescription="Pilih jam mulai format 24 jam"
+                app:endIconDrawable="@drawable/ic_clock"
+                app:endIconMode="custom"
+                app:endIconTint="@color/jade_deep">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etStartTime"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clickable="true"
+                    android:cursorVisible="false"
+                    android:focusable="false"
+                    android:focusableInTouchMode="false"
+                    android:fontFeatureSettings="tnum"
+                    android:inputType="none"
+                    android:longClickable="false"
+                    android:maxLines="1" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/tilEndTime"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:hint="Jam Selesai (24j)"
+                app:boxBackgroundColor="@color/pure_white"
+                app:endIconContentDescription="Pilih jam selesai format 24 jam"
+                app:endIconDrawable="@drawable/ic_clock"
+                app:endIconMode="custom"
+                app:endIconTint="@color/jade_deep">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etEndTime"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clickable="true"
+                    android:cursorVisible="false"
+                    android:focusable="false"
+                    android:focusableInTouchMode="false"
+                    android:fontFeatureSettings="tnum"
+                    android:inputType="none"
+                    android:longClickable="false"
+                    android:maxLines="1" />
+            </com.google.android.material.textfield.TextInputLayout>
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvTimeError"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/error_red"
+            android:textSize="12sp"
+            android:visibility="gone" />
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/tilEventLocation"
@@ -142,6 +225,79 @@
                 android:inputType="textCapWords"
                 android:maxLines="1" />
         </com.google.android.material.textfield.TextInputLayout>
+
+        <!-- Pengaturan Jumlah Meja yang Dipakai pada Event -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_wind_tile"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="10dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Jumlah Meja Dipakai"
+                    android:textColor="@color/ink_dark"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvTableCapacityHint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Kapasitas 4 kursi pemain (4 mata angin/meja)"
+                    android:textColor="@color/ink_muted"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/btnEventTableMinus"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Kurangi jumlah meja"
+                android:src="@drawable/ic_remove"
+                app:tint="@color/jade_deep" />
+
+            <TextView
+                android:id="@+id/tvEventTableCount"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum"
+                android:paddingHorizontal="8dp"
+                android:text="1 Meja"
+                android:textColor="@color/jade_deep"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <ImageButton
+                android:id="@+id/btnEventTablePlus"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Tambah jumlah meja"
+                android:src="@drawable/ic_add"
+                app:tint="@color/jade_deep" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvTableCountError"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/error_red"
+            android:textSize="12sp"
+            android:visibility="gone" />
 
         <LinearLayout
             android:layout_width="match_parent"

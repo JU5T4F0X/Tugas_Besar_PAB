@@ -182,7 +182,7 @@ class UserLeaderboardFragment : Fragment() {
         cg.removeAllViews()
         state.events.forEach { ev ->
             val chip = Chip(requireContext()).apply {
-                text = ev.title
+                text = "${ev.title} (${ev.timeRangeLabel})"
                 isCheckable = true
                 isChecked = ev.id == selectedId
                 setOnClickListener { viewModel.selectEvent(ev.id) }

@@ -88,10 +88,11 @@ class UserEventAdapter(
                 )
             )
 
-            binding.tvUserEventDate.text = "${ev.eventDate} · Min ${ev.minFan} Fan / Limit ${ev.maxFan} Fan"
+            binding.tvUserEventDate.text =
+                "${ev.scheduleLabel} · Min ${ev.minFan} Fan / Limit ${ev.maxFan} Fan"
             binding.tvUserEventLocation.text = ev.location
             binding.tvUserEventStats.text =
-                "${item.playerCount} Pemain   ·   ${item.tableCount} Meja   ·   ${item.roundCount} Ronde"
+                "${item.tableCount} Meja   ·   ${item.playerCount}/${item.tableCount * 4} Pemain   ·   ${item.roundCount} Ronde"
 
             binding.cardUserEvent.setOnClickListener { onOpenLeaderboard(ev) }
             binding.btnUserViewLeaderboard.setOnClickListener { onOpenLeaderboard(ev) }
