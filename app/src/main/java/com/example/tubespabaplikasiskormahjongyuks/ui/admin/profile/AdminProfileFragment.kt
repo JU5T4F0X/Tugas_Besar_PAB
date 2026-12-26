@@ -130,7 +130,11 @@ class AdminProfileFragment : Fragment() {
         binding.tvProfileEmail.text = user?.email ?: "admin@mahjongyuks.id"
         binding.tvAvatarInitial.text = name.firstOrNull()?.uppercase() ?: "A"
 
-        val loaded = ImageLoaderHelper.loadUriInto(binding.ivProfileAvatar, currentAvatarUri)
+        val loaded = ImageLoaderHelper.loadUriInto(
+            binding.ivProfileAvatar,
+            currentAvatarUri,
+            binding.tvAvatarInitial,
+        )
         binding.ivProfileAvatar.isVisible = loaded
         binding.tvAvatarInitial.isVisible = !loaded
         binding.btnRemoveAvatar.isVisible = loaded

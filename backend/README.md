@@ -9,7 +9,7 @@ backend/
 ├── .env.example                                # Contoh konfigurasi environment
 ├── package.json                                # Daftar dependensi & skrip npm
 ├── database/
-│   └── mahjongyuks.sql                         # Migrasi 5 tabel utama + revoked_tokens + data awal
+│   └── pab_skoring_mahjongyuks.sql             # Migrasi 5 tabel utama + revoked_tokens + data awal
 ├── docs/
 │   └── Mahjongyuks_API.postman_collection.json # Koleksi pengujian Postman 19 endpoint
 ├── uploads/
@@ -41,7 +41,7 @@ backend/
 
 1. **Import Database MySQL / MariaDB:**
    ```bash
-   mysql -u root -p < backend/database/mahjongyuks.sql
+   mysql -u root -p < backend/database/pab_skoring_mahjongyuks.sql
    ```
 2. **Buat File `.env`:**
    ```bash

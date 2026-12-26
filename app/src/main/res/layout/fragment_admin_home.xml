@@ -173,11 +173,11 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_tag_gold"
+                android:background="@drawable/bg_tag_jade"
                 android:paddingHorizontal="12dp"
                 android:paddingVertical="10dp"
-                android:text="Mode pratinjau UI lokal: data tersimpan di memori selama aplikasi berjalan dan siap disambungkan ke REST API."
-                android:textColor="@color/gold_deep"
+                android:text="Terhubung ke REST API &amp; MySQL (pab_skoring_mahjongyuks) · Sinkronisasi aktif."
+                android:textColor="@color/jade_deep"
                 android:textSize="12sp" />
 
             <!-- State Loading / Error / Empty -->

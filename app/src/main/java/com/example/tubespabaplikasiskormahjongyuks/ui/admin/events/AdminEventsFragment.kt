@@ -48,7 +48,7 @@ class AdminEventsFragment : Fragment() {
                     Intent.FLAG_GRANT_READ_URI_PERMISSION,
                 )
             }
-            viewModel.updateEventForm { it.copy(bannerUri = uri.toString()) }
+            viewModel.updateEventForm { it.copy(bannerUri = uri.toString(), removeBanner = false) }
             refreshDialogBanner(uri.toString())
         }
     }
@@ -216,7 +216,7 @@ class AdminEventsFragment : Fragment() {
             )
         }
         formBinding.btnClearBanner.setOnClickListener {
-            viewModel.updateEventForm { it.copy(bannerUri = null) }
+            viewModel.updateEventForm { it.copy(bannerUri = null, removeBanner = true) }
             refreshDialogBanner(null)
         }
         formBinding.btnCancelEvent.setOnClickListener {

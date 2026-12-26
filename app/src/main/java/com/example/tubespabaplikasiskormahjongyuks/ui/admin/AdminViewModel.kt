@@ -10,15 +10,15 @@ import com.example.tubespabaplikasiskormahjongyuks.data.model.SeatWind
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UiDataMode
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UserProfile
 import com.example.tubespabaplikasiskormahjongyuks.data.model.WinType
-import com.example.tubespabaplikasiskormahjongyuks.data.repository.InMemoryMahjongRepository
 import com.example.tubespabaplikasiskormahjongyuks.data.repository.MahjongRepository
+import com.example.tubespabaplikasiskormahjongyuks.data.repository.RemoteMahjongRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 enum class AdminTab(val label: String) {
     HOME("Beranda"),
@@ -40,6 +40,7 @@ data class EventFormState(
     val eventDate: String = "",
     val location: String = "",
     val bannerUri: String? = null,
+    val removeBanner: Boolean = false,
     val minFanText: String = "3",
     val maxFanText: String = "10",
     val status: EventStatus = EventStatus.UPCOMING,
@@ -145,11 +146,10 @@ private data class LocalControlsState(
 )
 
 class AdminViewModel(
-    private val repository: MahjongRepository = InMemoryMahjongRepository,
+    private val repository: MahjongRepository = RemoteMahjongRepository,
 ) : ViewModel() {
 
     private val controls = MutableStateFlow(LocalControlsState())
-    val snackbarEvents = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<AdminUiState> = combine(
         repository.currentUser,
@@ -207,6 +207,31 @@ class AdminViewModel(
         initialValue = AdminUiState(),
     )
 
+    init {
+        fetchFromBackend(showToastOnSuccess = false)
+    }
+
+    private fun fetchFromBackend(showToastOnSuccess: Boolean) {
+        if (repository.events.value.isEmpty()) {
+            controls.update { it.copy(dataMode = UiDataMode.LOADING) }
+        }
+        viewModelScope.launch {
+            val res = repository.refreshAllData()
+            res.fold(
+                onSuccess = {
+                    controls.update { it.copy(dataMode = UiDataMode.NORMAL) }
+                    if (showToastOnSuccess) {
+                        postSnackbar("Data berhasil disinkronkan dari MySQL.")
+                    }
+                },
+                onFailure = { err ->
+                    controls.update { it.copy(dataMode = UiDataMode.ERROR) }
+                    postSnackbar(err.message ?: "Gagal memuat data dari server.")
+                },
+            )
+        }
+    }
+
     fun selectTab(tab: AdminTab) {
         controls.update { it.copy(activeTab = tab) }
     }
@@ -252,17 +277,14 @@ class AdminViewModel(
     }
 
     fun retryDataLoad() {
-        controls.update { it.copy(dataMode = UiDataMode.NORMAL) }
-        postSnackbar("Data berhasil dimuat ulang.")
+        fetchFromBackend(showToastOnSuccess = true)
     }
 
     fun consumeSnackbar() {
-        snackbarEvents.value = null
         controls.update { it.copy(snackbarMessage = null) }
     }
 
     private fun postSnackbar(message: String) {
-        snackbarEvents.value = message
         controls.update { it.copy(snackbarMessage = message) }
     }
 
@@ -295,6 +317,7 @@ class AdminViewModel(
                     eventDate = event.eventDate,
                     location = event.location,
                     bannerUri = event.bannerUri,
+                    removeBanner = false,
                     minFanText = event.minFan.toString(),
                     maxFanText = event.maxFan.toString(),
                     status = event.status,
@@ -345,26 +368,42 @@ class AdminViewModel(
             return
         }
 
-        val saved = repository.upsertEvent(
-            id = form.editingId,
-            title = form.title,
-            eventDate = form.eventDate,
-            location = form.location,
-            bannerUri = form.bannerUri,
-            minFan = minFan!!,
-            maxFan = maxFan!!,
-            status = form.status,
-        )
-        controls.update {
-            it.copy(
-                selectedEventId = saved.id,
-                eventForm = EventFormState(isOpen = false),
+        viewModelScope.launch {
+            val result = repository.upsertEvent(
+                id = form.editingId,
+                title = form.title,
+                eventDate = form.eventDate,
+                location = form.location,
+                bannerUri = form.bannerUri,
+                removeBanner = form.removeBanner,
+                minFan = minFan!!,
+                maxFan = maxFan!!,
+                status = form.status,
+            )
+            result.fold(
+                onSuccess = { saved ->
+                    controls.update {
+                        it.copy(
+                            selectedEventId = saved.id,
+                            eventForm = EventFormState(isOpen = false),
+                        )
+                    }
+                    postSnackbar(
+                        if (form.editingId == null) "Event \"${saved.title}\" tersimpan ke MySQL."
+                        else "Perubahan event \"${saved.title}\" tersimpan."
+                    )
+                },
+                onFailure = { err ->
+                    controls.update {
+                        it.copy(
+                            eventForm = it.eventForm.copy(
+                                fanError = err.message ?: "Gagal menyimpan event ke server."
+                            )
+                        )
+                    }
+                },
             )
         }
-        postSnackbar(
-            if (form.editingId == null) "Event \"${saved.title}\" berhasil dibuat."
-            else "Perubahan event \"${saved.title}\" tersimpan."
-        )
     }
 
     fun requestDeleteEvent(event: MahjongEvent?) {
@@ -373,14 +412,24 @@ class AdminViewModel(
 
     fun confirmDeleteEvent() {
         val target = controls.value.pendingDeleteEvent ?: return
-        repository.deleteEvent(target.id)
-        controls.update { state ->
-            state.copy(
-                pendingDeleteEvent = null,
-                selectedEventId = if (state.selectedEventId == target.id) null else state.selectedEventId,
+        viewModelScope.launch {
+            val result = repository.deleteEvent(target.id)
+            result.fold(
+                onSuccess = {
+                    controls.update { state ->
+                        state.copy(
+                            pendingDeleteEvent = null,
+                            selectedEventId = if (state.selectedEventId == target.id) null else state.selectedEventId,
+                        )
+                    }
+                    postSnackbar("Event \"${target.title}\" dihapus dari database.")
+                },
+                onFailure = { err ->
+                    controls.update { it.copy(pendingDeleteEvent = null) }
+                    postSnackbar(err.message ?: "Gagal menghapus event.")
+                },
             )
         }
-        postSnackbar("Event \"${target.title}\" dihapus.")
     }
 
     // --- Players & Leaderboard CRUD (FR-06, FR-10) ---
@@ -451,28 +500,30 @@ class AdminViewModel(
             return
         }
 
-        val result = repository.upsertPlayer(
-            id = form.editingId,
-            eventId = event.id,
-            playerName = form.playerName,
-            tableNumber = form.tableNumber.coerceIn(1, 30),
-            seatWind = form.seatWind,
-        )
-        result.fold(
-            onSuccess = { saved ->
-                controls.update { it.copy(playerForm = PlayerFormState(isOpen = false)) }
-                postSnackbar(
-                    if (form.editingId == null) {
-                        "${saved.playerName} ditempatkan di Meja ${saved.tableNumber} (${saved.seatWind.kanji})."
-                    } else {
-                        "Data kursi ${saved.playerName} diperbarui."
-                    }
-                )
-            },
-            onFailure = { err ->
-                updatePlayerForm { it.copy(errorMessage = err.message ?: "Gagal menyimpan pemain.") }
-            }
-        )
+        viewModelScope.launch {
+            val result = repository.upsertPlayer(
+                id = form.editingId,
+                eventId = event.id,
+                playerName = form.playerName,
+                tableNumber = form.tableNumber.coerceIn(1, 30),
+                seatWind = form.seatWind,
+            )
+            result.fold(
+                onSuccess = { saved ->
+                    controls.update { it.copy(playerForm = PlayerFormState(isOpen = false)) }
+                    postSnackbar(
+                        if (form.editingId == null) {
+                            "${saved.playerName} ditempatkan di Meja ${saved.tableNumber} (${saved.seatWind.kanji})."
+                        } else {
+                            "Data kursi ${saved.playerName} diperbarui."
+                        }
+                    )
+                },
+                onFailure = { err ->
+                    updatePlayerForm { it.copy(errorMessage = err.message ?: "Gagal menyimpan pemain.") }
+                },
+            )
+        }
     }
 
     fun requestDeletePlayer(player: EventPlayer?) {
@@ -481,9 +532,19 @@ class AdminViewModel(
 
     fun confirmDeletePlayer() {
         val target = controls.value.pendingDeletePlayer ?: return
-        repository.deletePlayer(target.id)
-        controls.update { it.copy(pendingDeletePlayer = null) }
-        postSnackbar("${target.playerName} dihapus dari daftar meja.")
+        viewModelScope.launch {
+            val result = repository.deletePlayer(target.id)
+            result.fold(
+                onSuccess = {
+                    controls.update { it.copy(pendingDeletePlayer = null) }
+                    postSnackbar("${target.playerName} dihapus dari daftar meja.")
+                },
+                onFailure = { err ->
+                    controls.update { it.copy(pendingDeletePlayer = null) }
+                    postSnackbar(err.message ?: "Gagal menghapus pemain.")
+                },
+            )
+        }
     }
 
     // --- HKOS Match Scoring CRUD (FR-07, FR-08, FR-09) ---
@@ -536,44 +597,46 @@ class AdminViewModel(
             return
         }
         val form = current.scoreForm
-        val result = repository.upsertRoundScore(
-            id = form.editingRoundId,
-            eventId = event.id,
-            tableNumber = form.tableNumber,
-            windRound = form.windRound,
-            winType = form.winType,
-            winnerPlayerId = form.winnerPlayerId,
-            discarderPlayerId = form.discarderPlayerId,
-            fanCount = form.fanCount,
-        )
-        result.fold(
-            onSuccess = { saved ->
-                val wasEditing = form.editingRoundId != null
-                controls.update { state ->
-                    state.copy(
-                        scoreForm = ScoreFormState(
-                            tableNumber = saved.tableNumber,
-                            windRound = saved.windRound,
-                            winType = saved.winType,
-                            fanCount = event.minFan,
+        viewModelScope.launch {
+            val result = repository.upsertRoundScore(
+                id = form.editingRoundId,
+                eventId = event.id,
+                tableNumber = form.tableNumber,
+                windRound = form.windRound,
+                winType = form.winType,
+                winnerPlayerId = form.winnerPlayerId,
+                discarderPlayerId = form.discarderPlayerId,
+                fanCount = form.fanCount,
+            )
+            result.fold(
+                onSuccess = { saved ->
+                    val wasEditing = form.editingRoundId != null
+                    controls.update { state ->
+                        state.copy(
+                            scoreForm = ScoreFormState(
+                                tableNumber = saved.tableNumber,
+                                windRound = saved.windRound,
+                                winType = saved.winType,
+                                fanCount = event.minFan,
+                            )
                         )
+                    }
+                    postSnackbar(
+                        if (wasEditing) "Skor Ronde #${saved.roundNumber} (Meja ${saved.tableNumber}) diperbarui."
+                        else "Skor Ronde #${saved.roundNumber} (Meja ${saved.tableNumber}) tersimpan ke MySQL."
                     )
-                }
-                postSnackbar(
-                    if (wasEditing) "Skor Ronde #${saved.roundNumber} (Meja ${saved.tableNumber}) diperbarui."
-                    else "Skor Ronde #${saved.roundNumber} (Meja ${saved.tableNumber}) berhasil dicatat."
-                )
-            },
-            onFailure = { err ->
-                controls.update { state ->
-                    state.copy(
-                        scoreForm = state.scoreForm.copy(
-                            errorMessage = err.message ?: "Input skor belum lengkap."
+                },
+                onFailure = { err ->
+                    controls.update { state ->
+                        state.copy(
+                            scoreForm = state.scoreForm.copy(
+                                errorMessage = err.message ?: "Input skor belum lengkap."
+                            )
                         )
-                    )
-                }
-            }
-        )
+                    }
+                },
+            )
+        }
     }
 
     fun requestDeleteRound(round: MatchRoundScore?) {
@@ -582,23 +645,42 @@ class AdminViewModel(
 
     fun confirmDeleteRound() {
         val target = controls.value.pendingDeleteRound ?: return
-        repository.deleteRoundScore(target.id)
-        controls.update { state ->
-            val resetForm = if (state.scoreForm.editingRoundId == target.id) {
-                ScoreFormState(tableNumber = target.tableNumber)
-            } else {
-                state.scoreForm
-            }
-            state.copy(pendingDeleteRound = null, scoreForm = resetForm)
+        viewModelScope.launch {
+            val result = repository.deleteRoundScore(target.id)
+            result.fold(
+                onSuccess = {
+                    controls.update { state ->
+                        val resetForm = if (state.scoreForm.editingRoundId == target.id) {
+                            ScoreFormState(tableNumber = target.tableNumber)
+                        } else {
+                            state.scoreForm
+                        }
+                        state.copy(pendingDeleteRound = null, scoreForm = resetForm)
+                    }
+                    postSnackbar("Log Ronde #${target.roundNumber} (Meja ${target.tableNumber}) dihapus.")
+                },
+                onFailure = { err ->
+                    controls.update { it.copy(pendingDeleteRound = null) }
+                    postSnackbar(err.message ?: "Gagal menghapus ronde.")
+                },
+            )
         }
-        postSnackbar("Log Ronde #${target.roundNumber} (Meja ${target.tableNumber}) dihapus.")
     }
 
-    // --- Profile (FR-04, FR-11) ---
+    // --- Profile & Logout (FR-04, FR-11) ---
 
     fun updateAdminProfile(name: String, avatarUri: String?) {
-        repository.updateProfile(name = name, avatarUri = avatarUri)
-        postSnackbar("Profil Admin diperbarui.")
+        viewModelScope.launch {
+            val result = repository.updateProfile(name = name, avatarUri = avatarUri)
+            result.fold(
+                onSuccess = { postSnackbar("Profil Admin tersimpan ke server.") },
+                onFailure = { err -> postSnackbar(err.message ?: "Gagal memperbarui profil.") },
+            )
+        }
+    }
+
+    suspend fun logoutSession() {
+        repository.logout()
     }
 
     private fun findFirstIncompleteTable(players: List<EventPlayer>): Int {

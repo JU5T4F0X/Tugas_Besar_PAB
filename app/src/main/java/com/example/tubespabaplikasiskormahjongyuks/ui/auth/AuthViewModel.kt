@@ -1,21 +1,25 @@
 package com.example.tubespabaplikasiskormahjongyuks.ui.auth
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UserProfile
-import com.example.tubespabaplikasiskormahjongyuks.data.repository.InMemoryMahjongRepository
 import com.example.tubespabaplikasiskormahjongyuks.data.repository.MahjongRepository
+import com.example.tubespabaplikasiskormahjongyuks.data.repository.RemoteMahjongRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 private val EmailRegex = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
 
 data class LoginFormState(
     val email: String = "",
     val password: String = "",
+    val isLoading: Boolean = false,
     val emailError: String? = null,
     val passwordError: String? = null,
+    val serverError: String? = null,
 )
 
 data class RegisterFormState(
@@ -23,14 +27,16 @@ data class RegisterFormState(
     val email: String = "",
     val password: String = "",
     val confirmPassword: String = "",
+    val isLoading: Boolean = false,
     val fullNameError: String? = null,
     val emailError: String? = null,
     val passwordError: String? = null,
     val confirmPasswordError: String? = null,
+    val serverError: String? = null,
 )
 
 class AuthViewModel(
-    private val repository: MahjongRepository = InMemoryMahjongRepository,
+    private val repository: MahjongRepository = RemoteMahjongRepository,
 ) : ViewModel() {
 
     val currentUser: StateFlow<UserProfile?> = repository.currentUser
@@ -46,6 +52,7 @@ class AuthViewModel(
             state.copy(
                 email = value,
                 emailError = if (state.emailError != null) validateEmail(value) else null,
+                serverError = null,
             )
         }
     }
@@ -55,22 +62,40 @@ class AuthViewModel(
             state.copy(
                 password = value,
                 passwordError = if (state.passwordError != null) validatePassword(value) else null,
+                serverError = null,
             )
         }
     }
 
-    fun submitLogin(): UserProfile? {
+    fun submitLogin(onSuccess: (UserProfile) -> Unit) {
         val current = _formState.value
+        if (current.isLoading) return
+
         val emailErr = validateEmail(current.email)
         val passErr = validatePassword(current.password)
         _formState.update {
-            it.copy(emailError = emailErr, passwordError = passErr)
+            it.copy(emailError = emailErr, passwordError = passErr, serverError = null)
         }
-        if (emailErr != null || passErr != null) return null
+        if (emailErr != null || passErr != null) return
 
-        val profile = repository.loginWithKeywordRule(current.email)
-        _formState.value = LoginFormState()
-        return profile
+        _formState.update { it.copy(isLoading = true) }
+        viewModelScope.launch {
+            val result = repository.login(current.email, current.password)
+            result.fold(
+                onSuccess = { profile ->
+                    _formState.value = LoginFormState()
+                    onSuccess(profile)
+                },
+                onFailure = { err ->
+                    _formState.update {
+                        it.copy(
+                            isLoading = false,
+                            serverError = err.message ?: "Login gagal diproses.",
+                        )
+                    }
+                },
+            )
+        }
     }
 
     fun onRegisterNameChanged(value: String) {
@@ -78,6 +103,7 @@ class AuthViewModel(
             state.copy(
                 fullName = value,
                 fullNameError = if (state.fullNameError != null) validateName(value) else null,
+                serverError = null,
             )
         }
     }
@@ -87,6 +113,7 @@ class AuthViewModel(
             state.copy(
                 email = value,
                 emailError = if (state.emailError != null) validateRegisterEmail(value) else null,
+                serverError = null,
             )
         }
     }
@@ -101,6 +128,7 @@ class AuthViewModel(
                 } else {
                     null
                 },
+                serverError = null,
             )
         }
     }
@@ -114,46 +142,61 @@ class AuthViewModel(
                 } else {
                     null
                 },
+                serverError = null,
             )
         }
     }
 
-    fun submitRegister(): UserProfile? {
+    fun validateRegisterSnapshot(): Boolean {
         val current = _registerState.value
         val nameErr = validateName(current.fullName)
         val emailErr = validateRegisterEmail(current.email)
         val passErr = validatePassword(current.password)
         val confirmErr = validateConfirmPassword(current.password, current.confirmPassword)
 
-        if (nameErr != null || emailErr != null || passErr != null || confirmErr != null) {
-            _registerState.update {
-                it.copy(
-                    fullNameError = nameErr,
-                    emailError = emailErr,
-                    passwordError = passErr,
-                    confirmPasswordError = confirmErr,
-                )
-            }
-            return null
+        _registerState.update {
+            it.copy(
+                fullNameError = nameErr,
+                emailError = emailErr,
+                passwordError = passErr,
+                confirmPasswordError = confirmErr,
+                serverError = null,
+            )
         }
+        return nameErr == null && emailErr == null && passErr == null && confirmErr == null
+    }
 
-        val result = repository.registerPlayer(
-            name = current.fullName,
-            email = current.email,
-            password = current.password,
-        )
-        return result.fold(
-            onSuccess = { created ->
-                _registerState.value = RegisterFormState()
-                created
-            },
-            onFailure = { err ->
-                _registerState.update {
-                    it.copy(emailError = err.message ?: "Registrasi gagal diproses")
-                }
-                null
-            },
-        )
+    fun submitRegister(onSuccess: (UserProfile) -> Unit) {
+        if (_registerState.value.isLoading) return
+        if (!validateRegisterSnapshot()) return
+
+        val current = _registerState.value
+        _registerState.update { it.copy(isLoading = true) }
+        viewModelScope.launch {
+            val result = repository.registerPlayer(
+                name = current.fullName,
+                email = current.email,
+                password = current.password,
+            )
+            result.fold(
+                onSuccess = { created ->
+                    _registerState.value = RegisterFormState()
+                    onSuccess(created)
+                },
+                onFailure = { err ->
+                    _registerState.update {
+                        it.copy(
+                            isLoading = false,
+                            emailError = err.message ?: "Registrasi gagal diproses.",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun consumeLoginServerError() {
+        _formState.update { it.copy(serverError = null) }
     }
 
     fun continueAsGuest(): UserProfile {
@@ -162,7 +205,9 @@ class AuthViewModel(
     }
 
     fun logout() {
-        repository.logout()
+        viewModelScope.launch {
+            repository.logout()
+        }
     }
 
     private fun validateName(raw: String): String? {

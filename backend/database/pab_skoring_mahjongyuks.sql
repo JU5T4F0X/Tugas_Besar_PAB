@@ -7,11 +7,11 @@
 --   3. User  : meilin@mahjongyuks.id (role: user)
 -- ============================================================================
 
-CREATE DATABASE IF NOT EXISTS mahjongyuks_db
+CREATE DATABASE IF NOT EXISTS pab_skoring_mahjongyuks
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 
-USE mahjongyuks_db;
+USE pab_skoring_mahjongyuks;
 
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS revoked_tokens;

@@ -8,18 +8,24 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UserProfile
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UserRole
+import com.example.tubespabaplikasiskormahjongyuks.data.remote.SessionManager
+import com.example.tubespabaplikasiskormahjongyuks.data.repository.RemoteMahjongRepository
 import com.example.tubespabaplikasiskormahjongyuks.databinding.ActivityMainBinding
 import com.example.tubespabaplikasiskormahjongyuks.ui.admin.AdminMainActivity
 import com.example.tubespabaplikasiskormahjongyuks.ui.auth.AuthViewModel
 import com.example.tubespabaplikasiskormahjongyuks.ui.auth.RegisterActivity
 import com.example.tubespabaplikasiskormahjongyuks.ui.user.UserMainActivity
 import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.launch
 
 /**
  * Halaman Login Terpadu Mahjongyuks (1 pintu untuk Admin dan Pengguna).
- * Deteksi Role sementara tanpa backend: jika email mengandung kata "admin", masuk ke AdminMainActivity.
+ * Terhubung ke REST API POST /api/auth/login dan menyimpan Bearer Token di SharedPreferences.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -42,7 +48,7 @@ class MainActivity : AppCompatActivity() {
             val label = registeredName ?: "Pemain"
             Snackbar.make(
                 binding.root,
-                "Akun $label berhasil dibuat. Silakan masukkan password untuk masuk.",
+                "Akun $label berhasil terdaftar di database. Silakan masukkan password untuk masuk.",
                 Snackbar.LENGTH_LONG,
             ).show()
         }
@@ -53,8 +59,17 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        // Lanjutkan sesi otomatis bila token JWT masih tersimpan di SharedPreferences
+        val savedToken = SessionManager.getToken()
+        val savedUser = SessionManager.getSavedUser()
+        if (!savedToken.isNullOrBlank() && savedUser != null && savedUser.role != UserRole.GUEST) {
+            RemoteMahjongRepository.syncSessionFromStorage()
+            navigateByRole(savedUser)
+        }
+
         setupInputs()
         setupButtons()
+        observeLoginState()
     }
 
     private fun setupInputs() {
@@ -93,16 +108,33 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun observeLoginState() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                authViewModel.formState.collect { state ->
+                    binding.btnLogin.isEnabled = !state.isLoading
+                    binding.btnGuest.isEnabled = !state.isLoading
+                    binding.btnLogin.text =
+                        if (state.isLoading) "Memverifikasi..." else "Masuk ke Akun"
+
+                    binding.tilEmail.error = state.emailError
+                    binding.tilPassword.error = state.passwordError
+
+                    val serverErr = state.serverError
+                    if (serverErr != null) {
+                        Snackbar.make(binding.root, serverErr, Snackbar.LENGTH_LONG).show()
+                        authViewModel.consumeLoginServerError()
+                    }
+                }
+            }
+        }
+    }
+
     private fun attemptLogin() {
         authViewModel.onEmailChanged(binding.etEmail.text?.toString().orEmpty())
         authViewModel.onPasswordChanged(binding.etPassword.text?.toString().orEmpty())
 
-        val profile = authViewModel.submitLogin()
-        val state = authViewModel.formState.value
-        binding.tilEmail.error = state.emailError
-        binding.tilPassword.error = state.passwordError
-
-        if (profile != null) {
+        authViewModel.submitLogin { profile ->
             binding.etPassword.text?.clear()
             navigateByRole(profile)
         }

@@ -151,7 +151,11 @@ class UserProfileFragment : Fragment() {
             binding.tvMemberEmail.text = user?.email ?: "-"
             binding.tvUserInitial.text = name.firstOrNull()?.uppercase() ?: "P"
 
-            val hasAvatar = ImageLoaderHelper.loadUriInto(binding.ivUserAvatar, currentAvatarUri)
+            val hasAvatar = ImageLoaderHelper.loadUriInto(
+                binding.ivUserAvatar,
+                currentAvatarUri,
+                binding.tvUserInitial,
+            )
             binding.ivUserAvatar.isVisible = hasAvatar
             binding.tvUserInitial.isVisible = !hasAvatar
             binding.btnUserRemoveAvatar.isVisible = hasAvatar

@@ -9,14 +9,15 @@ import com.example.tubespabaplikasiskormahjongyuks.data.model.MatchRoundScore
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UiDataMode
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UserProfile
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UserRole
-import com.example.tubespabaplikasiskormahjongyuks.data.repository.InMemoryMahjongRepository
 import com.example.tubespabaplikasiskormahjongyuks.data.repository.MahjongRepository
+import com.example.tubespabaplikasiskormahjongyuks.data.repository.RemoteMahjongRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 enum class UserTab {
     EVENTS,
@@ -92,7 +93,7 @@ private data class UserControls(
 )
 
 class UserViewModel(
-    private val repository: MahjongRepository = InMemoryMahjongRepository,
+    private val repository: MahjongRepository = RemoteMahjongRepository,
 ) : ViewModel() {
 
     private val controls = MutableStateFlow(UserControls())
@@ -127,6 +128,41 @@ class UserViewModel(
         initialValue = UserUiState(),
     )
 
+    init {
+        fetchFromBackend(showToastOnSuccess = false)
+    }
+
+    private fun fetchFromBackend(showToastOnSuccess: Boolean) {
+        if (repository.events.value.isEmpty()) {
+            controls.update { it.copy(dataMode = UiDataMode.LOADING) }
+        }
+        viewModelScope.launch {
+            val res = repository.refreshAllData()
+            res.fold(
+                onSuccess = {
+                    controls.update { state ->
+                        state.copy(
+                            dataMode = UiDataMode.NORMAL,
+                            snackbarMessage = if (showToastOnSuccess) {
+                                "Data pertandingan berhasil disinkronkan dari server."
+                            } else {
+                                state.snackbarMessage
+                            },
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    controls.update {
+                        it.copy(
+                            dataMode = UiDataMode.ERROR,
+                            snackbarMessage = err.message ?: "Gagal memuat data dari server.",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
     fun selectTab(tab: UserTab) {
         controls.update { it.copy(activeTab = tab) }
     }
@@ -152,18 +188,24 @@ class UserViewModel(
     }
 
     fun retryDataLoad() {
-        controls.update {
-            it.copy(
-                dataMode = UiDataMode.NORMAL,
-                snackbarMessage = "Data pertandingan berhasil dimuat ulang.",
-            )
-        }
+        fetchFromBackend(showToastOnSuccess = true)
     }
 
     fun updateUserProfile(name: String, avatarUri: String?) {
-        repository.updateProfile(name = name, avatarUri = avatarUri)
-        controls.update {
-            it.copy(snackbarMessage = "Profil pemain berhasil diperbarui.")
+        viewModelScope.launch {
+            val result = repository.updateProfile(name = name, avatarUri = avatarUri)
+            result.fold(
+                onSuccess = {
+                    controls.update {
+                        it.copy(snackbarMessage = "Profil pemain berhasil tersimpan ke server.")
+                    }
+                },
+                onFailure = { err ->
+                    controls.update {
+                        it.copy(snackbarMessage = err.message ?: "Gagal menyimpan profil.")
+                    }
+                },
+            )
         }
     }
 
@@ -171,7 +213,7 @@ class UserViewModel(
         controls.update { it.copy(snackbarMessage = null) }
     }
 
-    fun logout() {
+    suspend fun logoutSession() {
         repository.logout()
     }
 }

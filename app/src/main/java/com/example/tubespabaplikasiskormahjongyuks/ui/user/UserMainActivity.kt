@@ -102,13 +102,17 @@ class UserMainActivity : AppCompatActivity() {
     }
 
     fun returnToLogin() {
-        viewModel.logout()
-        finish()
+        lifecycleScope.launch {
+            viewModel.logoutSession()
+            finish()
+        }
     }
 
     fun openRegisterFromGuest() {
-        viewModel.logout()
-        startActivity(Intent(this, RegisterActivity::class.java))
-        finish()
+        lifecycleScope.launch {
+            viewModel.logoutSession()
+            startActivity(Intent(this@UserMainActivity, RegisterActivity::class.java))
+            finish()
+        }
     }
 }

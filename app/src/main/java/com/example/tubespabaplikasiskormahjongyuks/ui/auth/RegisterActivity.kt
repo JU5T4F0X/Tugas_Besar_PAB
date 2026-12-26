@@ -7,11 +7,14 @@ import android.view.inputmethod.EditorInfo
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.tubespabaplikasiskormahjongyuks.databinding.ActivityRegisterBinding
+import kotlinx.coroutines.launch
 
 /**
- * Halaman Registrasi Pemain Baru (PRD FR-01 & FR-12).
- * Menggunakan ViewBinding + AuthViewModel (MVVM).
+ * Halaman Registrasi Pemain Baru terhubung ke POST /api/auth/register (PRD FR-01 & FR-12).
  */
 class RegisterActivity : AppCompatActivity() {
 
@@ -25,6 +28,7 @@ class RegisterActivity : AppCompatActivity() {
 
         setupInputs()
         setupButtons()
+        observeRegisterState()
     }
 
     private fun setupInputs() {
@@ -59,16 +63,25 @@ class RegisterActivity : AppCompatActivity() {
     }
 
     private fun setupButtons() {
-        binding.btnBackArrow.setOnClickListener {
-            finish()
-        }
+        binding.btnBackArrow.setOnClickListener { finish() }
+        binding.btnBackToLogin.setOnClickListener { finish() }
+        binding.btnSubmitRegister.setOnClickListener { attemptRegister() }
+    }
 
-        binding.btnBackToLogin.setOnClickListener {
-            finish()
-        }
+    private fun observeRegisterState() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                authViewModel.registerState.collect { state ->
+                    binding.btnSubmitRegister.isEnabled = !state.isLoading
+                    binding.btnSubmitRegister.text =
+                        if (state.isLoading) "Mendaftarkan Akun..." else "Buat Akun Pemain"
 
-        binding.btnSubmitRegister.setOnClickListener {
-            attemptRegister()
+                    binding.tilFullName.error = state.fullNameError
+                    binding.tilRegisterEmail.error = state.emailError
+                    binding.tilRegisterPassword.error = state.passwordError
+                    binding.tilConfirmPassword.error = state.confirmPasswordError
+                }
+            }
         }
     }
 
@@ -78,15 +91,7 @@ class RegisterActivity : AppCompatActivity() {
         authViewModel.onRegisterPasswordChanged(binding.etRegisterPassword.text?.toString().orEmpty())
         authViewModel.onRegisterConfirmPasswordChanged(binding.etConfirmPassword.text?.toString().orEmpty())
 
-        val createdProfile = authViewModel.submitRegister()
-        val state = authViewModel.registerState.value
-
-        binding.tilFullName.error = state.fullNameError
-        binding.tilRegisterEmail.error = state.emailError
-        binding.tilRegisterPassword.error = state.passwordError
-        binding.tilConfirmPassword.error = state.confirmPasswordError
-
-        if (createdProfile != null) {
+        authViewModel.submitRegister { createdProfile ->
             val resultIntent = Intent().apply {
                 putExtra(EXTRA_REGISTERED_NAME, createdProfile.name)
                 putExtra(EXTRA_REGISTERED_EMAIL, createdProfile.email)

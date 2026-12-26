@@ -17,8 +17,9 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 /**
- * Kontrak Repository untuk entitas Mahjongyuks sesuai rancangan endpoint PRD Bagian 8.
- * Saat backend REST API + MySQL siap, implementasi ini tinggal diganti dengan Retrofit datasource.
+ * Kontrak Repository utama sesuai arsitektur MVVM + Repository Pattern (AGENTS.md & PRD Bagian 6.1).
+ * Implementasi aktif di aplikasi menggunakan RemoteMahjongRepository (Retrofit + MySQL),
+ * sedangkan InMemoryMahjongRepository digunakan untuk unit test cepat tanpa jaringan.
  */
 interface MahjongRepository {
     val currentUser: StateFlow<UserProfile?>
@@ -26,26 +27,28 @@ interface MahjongRepository {
     val players: StateFlow<List<EventPlayer>>
     val rounds: StateFlow<List<MatchRoundScore>>
 
-    fun registerPlayer(name: String, email: String, password: String): Result<UserProfile>
-    fun loginWithKeywordRule(email: String): UserProfile
+    suspend fun refreshAllData(): Result<Unit>
+    suspend fun registerPlayer(name: String, email: String, password: String): Result<UserProfile>
+    suspend fun login(email: String, password: String): Result<UserProfile>
     fun loginAsGuest(): UserProfile
-    fun logout()
-    fun updateProfile(name: String, avatarUri: String?)
+    suspend fun logout()
+    suspend fun updateProfile(name: String, avatarUri: String?): Result<UserProfile>
 
-    fun upsertEvent(
+    suspend fun upsertEvent(
         id: Long?,
         title: String,
         eventDate: String,
         location: String,
         bannerUri: String?,
+        removeBanner: Boolean,
         minFan: Int,
         maxFan: Int,
         status: EventStatus,
-    ): MahjongEvent
+    ): Result<MahjongEvent>
 
-    fun deleteEvent(eventId: Long)
+    suspend fun deleteEvent(eventId: Long): Result<Unit>
 
-    fun upsertPlayer(
+    suspend fun upsertPlayer(
         id: Long?,
         eventId: Long,
         playerName: String,
@@ -53,9 +56,9 @@ interface MahjongRepository {
         seatWind: SeatWind,
     ): Result<EventPlayer>
 
-    fun deletePlayer(playerId: Long)
+    suspend fun deletePlayer(playerId: Long): Result<Unit>
 
-    fun upsertRoundScore(
+    suspend fun upsertRoundScore(
         id: Long?,
         eventId: Long,
         tableNumber: Int,
@@ -66,7 +69,7 @@ interface MahjongRepository {
         fanCount: Int,
     ): Result<MatchRoundScore>
 
-    fun deleteRoundScore(roundId: Long)
+    suspend fun deleteRoundScore(roundId: Long): Result<Unit>
 }
 
 object InMemoryMahjongRepository : MahjongRepository {
@@ -90,7 +93,13 @@ object InMemoryMahjongRepository : MahjongRepository {
     private val _players = MutableStateFlow(recalculateScores(seedPlayers(), _rounds.value))
     override val players: StateFlow<List<EventPlayer>> = _players.asStateFlow()
 
-    override fun registerPlayer(name: String, email: String, password: String): Result<UserProfile> {
+    override suspend fun refreshAllData(): Result<Unit> = Result.success(Unit)
+
+    override suspend fun registerPlayer(
+        name: String,
+        email: String,
+        password: String,
+    ): Result<UserProfile> {
         val cleanName = name.trim()
         val cleanEmail = email.trim()
         val emailKey = cleanEmail.lowercase()
@@ -106,9 +115,7 @@ object InMemoryMahjongRepository : MahjongRepository {
             )
         }
         if (password.length < 6) {
-            return Result.failure(
-                IllegalArgumentException("Password minimal 6 karakter.")
-            )
+            return Result.failure(IllegalArgumentException("Password minimal 6 karakter."))
         }
 
         val created = UserProfile(
@@ -122,7 +129,14 @@ object InMemoryMahjongRepository : MahjongRepository {
         return Result.success(created)
     }
 
-    override fun loginWithKeywordRule(email: String): UserProfile {
+    override suspend fun login(email: String, password: String): Result<UserProfile> {
+        if (password.length < 6) {
+            return Result.failure(IllegalArgumentException("Password minimal 6 karakter."))
+        }
+        return Result.success(loginWithKeywordRule(email))
+    }
+
+    fun loginWithKeywordRule(email: String): UserProfile {
         val trimmed = email.trim()
         val existingRegistered = registeredUsersByEmail[trimmed.lowercase()]
         if (existingRegistered != null) {
@@ -161,30 +175,34 @@ object InMemoryMahjongRepository : MahjongRepository {
         return guest
     }
 
-    override fun logout() {
+    override suspend fun logout() {
         _currentUser.value = null
     }
 
-    override fun updateProfile(name: String, avatarUri: String?) {
-        _currentUser.update { existing ->
-            existing?.copy(
-                name = name.trim().ifBlank { existing.name },
-                avatarUri = avatarUri,
-            )
-        }
+    override suspend fun updateProfile(name: String, avatarUri: String?): Result<UserProfile> {
+        val current = _currentUser.value
+            ?: return Result.failure(IllegalStateException("Tidak ada sesi pengguna aktif."))
+        val updated = current.copy(
+            name = name.trim().ifBlank { current.name },
+            avatarUri = avatarUri,
+        )
+        _currentUser.value = updated
+        return Result.success(updated)
     }
 
-    override fun upsertEvent(
+    override suspend fun upsertEvent(
         id: Long?,
         title: String,
         eventDate: String,
         location: String,
         bannerUri: String?,
+        removeBanner: Boolean,
         minFan: Int,
         maxFan: Int,
         status: EventStatus,
-    ): MahjongEvent {
+    ): Result<MahjongEvent> {
         val authorId = _currentUser.value?.id ?: 1L
+        val finalBanner = if (removeBanner) null else bannerUri
         if (id == null) {
             val created = MahjongEvent(
                 id = nextEventId++,
@@ -192,14 +210,14 @@ object InMemoryMahjongRepository : MahjongRepository {
                 title = title.trim(),
                 eventDate = eventDate.trim(),
                 location = location.trim(),
-                bannerUri = bannerUri,
+                bannerUri = finalBanner,
                 minFan = minFan,
                 maxFan = maxFan,
                 status = status,
                 createdAt = "Simulasi lokal",
             )
             _events.update { listOf(created) + it }
-            return created
+            return Result.success(created)
         } else {
             var updatedEvent: MahjongEvent? = null
             _events.update { current ->
@@ -209,7 +227,7 @@ object InMemoryMahjongRepository : MahjongRepository {
                             title = title.trim(),
                             eventDate = eventDate.trim(),
                             location = location.trim(),
-                            bannerUri = bannerUri,
+                            bannerUri = finalBanner,
                             minFan = minFan,
                             maxFan = maxFan,
                             status = status,
@@ -219,17 +237,19 @@ object InMemoryMahjongRepository : MahjongRepository {
                     }
                 }
             }
-            return updatedEvent ?: error("Event tidak ditemukan")
+            return updatedEvent?.let { Result.success(it) }
+                ?: Result.failure(IllegalArgumentException("Event tidak ditemukan."))
         }
     }
 
-    override fun deleteEvent(eventId: Long) {
+    override suspend fun deleteEvent(eventId: Long): Result<Unit> {
         _events.update { list -> list.filterNot { it.id == eventId } }
         _rounds.update { list -> list.filterNot { it.eventId == eventId } }
         _players.update { list -> list.filterNot { it.eventId == eventId } }
+        return Result.success(Unit)
     }
 
-    override fun upsertPlayer(
+    override suspend fun upsertPlayer(
         id: Long?,
         eventId: Long,
         playerName: String,
@@ -288,7 +308,7 @@ object InMemoryMahjongRepository : MahjongRepository {
         return Result.success(_players.value.first { it.id == saved.id })
     }
 
-    override fun deletePlayer(playerId: Long) {
+    override suspend fun deletePlayer(playerId: Long): Result<Unit> {
         val updatedPlayers = _players.value.filterNot { it.id == playerId }
         val updatedRounds = _rounds.value.filterNot { round ->
             round.winnerPlayerId == playerId ||
@@ -297,9 +317,10 @@ object InMemoryMahjongRepository : MahjongRepository {
         }
         _rounds.value = updatedRounds
         _players.value = recalculateScores(updatedPlayers, updatedRounds)
+        return Result.success(Unit)
     }
 
-    override fun upsertRoundScore(
+    override suspend fun upsertRoundScore(
         id: Long?,
         eventId: Long,
         tableNumber: Int,
@@ -400,10 +421,11 @@ object InMemoryMahjongRepository : MahjongRepository {
         return Result.success(saved)
     }
 
-    override fun deleteRoundScore(roundId: Long) {
+    override suspend fun deleteRoundScore(roundId: Long): Result<Unit> {
         val remaining = _rounds.value.filterNot { it.id == roundId }
         _rounds.value = remaining
         _players.value = recalculateScores(_players.value, remaining)
+        return Result.success(Unit)
     }
 
     private fun recalculateScores(
@@ -438,58 +460,54 @@ object InMemoryMahjongRepository : MahjongRepository {
         }
     }
 
-    // Data simulasi awal (berlabel simulasi di UI, dapat diubah/dihapus penuh oleh Admin).
     private fun seedEvents(): List<MahjongEvent> = listOf(
         MahjongEvent(
             id = 1L,
             createdBy = 1L,
-            title = "Turnamen Akhir Tahun HKOS (Simulasi)",
+            title = "Turnamen Akhir Tahun HKOS",
             eventDate = "20 Des 2026",
             location = "Mahjongyuks Club, Bandung",
             bannerUri = null,
             minFan = 3,
             maxFan = 10,
             status = EventStatus.ONGOING,
-            createdAt = "Data contoh",
+            createdAt = "Data awal",
         ),
         MahjongEvent(
             id = 2L,
             createdBy = 1L,
-            title = "Sparring Komunitas Minggu Sore (Simulasi)",
+            title = "Sparring Komunitas Minggu Sore",
             eventDate = "27 Des 2026",
             location = "Ruang Jade Lt. 2, Dago",
             bannerUri = null,
             minFan = 3,
             maxFan = 8,
             status = EventStatus.UPCOMING,
-            createdAt = "Data contoh",
+            createdAt = "Data awal",
         ),
         MahjongEvent(
             id = 3L,
             createdBy = 1L,
-            title = "Kualifikasi Musim Gugur (Simulasi)",
+            title = "Kualifikasi Musim Gugur",
             eventDate = "30 Nov 2026",
             location = "Mahjongyuks Club, Bandung",
             bannerUri = null,
             minFan = 3,
             maxFan = 10,
             status = EventStatus.FINISHED,
-            createdAt = "Data contoh",
+            createdAt = "Data awal",
         ),
     )
 
     private fun seedPlayers(): List<EventPlayer> = listOf(
-        // Event 1 - Meja 1 (Lengkap 4 kursi angin)
         EventPlayer(id = 1L, eventId = 1L, playerName = "Hendra Tan", tableNumber = 1, seatWind = SeatWind.EAST),
         EventPlayer(id = 2L, eventId = 1L, playerName = "Meilin Zhou", tableNumber = 1, seatWind = SeatWind.SOUTH),
         EventPlayer(id = 3L, eventId = 1L, playerName = "Arif Pratama", tableNumber = 1, seatWind = SeatWind.WEST),
         EventPlayer(id = 4L, eventId = 1L, playerName = "Sinta Halim", tableNumber = 1, seatWind = SeatWind.NORTH),
-        // Event 1 - Meja 2 (Lengkap 4 kursi angin)
         EventPlayer(id = 5L, eventId = 1L, playerName = "Kevin Wijaya", tableNumber = 2, seatWind = SeatWind.EAST),
         EventPlayer(id = 6L, eventId = 1L, playerName = "Nadia Kusuma", tableNumber = 2, seatWind = SeatWind.SOUTH),
         EventPlayer(id = 7L, eventId = 1L, playerName = "Rizky Saputra", tableNumber = 2, seatWind = SeatWind.WEST),
         EventPlayer(id = 8L, eventId = 1L, playerName = "Clara Gunawan", tableNumber = 2, seatWind = SeatWind.NORTH),
-        // Event 2 - Meja 1 (2 pemain terdaftar)
         EventPlayer(id = 9L, eventId = 2L, playerName = "Daniel Lim", tableNumber = 1, seatWind = SeatWind.EAST),
     )
 

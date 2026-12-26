@@ -99,7 +99,9 @@ class AdminMainActivity : AppCompatActivity() {
     }
 
     fun performAdminLogout() {
-        InMemoryMahjongRepository.logout()
-        finish()
+        lifecycleScope.launch {
+            viewModel.logoutSession()
+            finish()
+        }
     }
 }

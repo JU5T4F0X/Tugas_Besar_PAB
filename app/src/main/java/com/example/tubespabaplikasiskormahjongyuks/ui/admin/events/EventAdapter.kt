@@ -55,7 +55,11 @@ class EventAdapter(
             val ev = row.event
             val ctx = binding.root.context
 
-            val loaded = ImageLoaderHelper.loadUriInto(binding.ivEventBanner, ev.bannerUri)
+            val loaded = ImageLoaderHelper.loadUriInto(
+                binding.ivEventBanner,
+                ev.bannerUri,
+                binding.layoutBannerFallback,
+            )
             binding.ivEventBanner.isVisible = loaded
             binding.layoutBannerFallback.isVisible = !loaded
             binding.tvBannerRule.text = "HKOS ${ev.minFan}-${ev.maxFan} Fan"

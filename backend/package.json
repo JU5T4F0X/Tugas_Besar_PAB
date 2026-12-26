@@ -1,5 +1,5 @@
 {
-  "name": "mahjongyuks-backend-api",
+  "name": "pab-skoring-mahjongyuks-api",
   "version": "1.0.0",
   "description": "REST API Aplikasi Skoring Mahjongyuks (Hong Kong Style) - Tugas Besar PAB",
   "main": "src/server.js",

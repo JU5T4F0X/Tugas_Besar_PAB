@@ -54,7 +54,11 @@ class UserEventAdapter(
             val ev = item.event
             val ctx = binding.root.context
 
-            val hasBanner = ImageLoaderHelper.loadUriInto(binding.ivUserEventBanner, ev.bannerUri)
+            val hasBanner = ImageLoaderHelper.loadUriInto(
+                binding.ivUserEventBanner,
+                ev.bannerUri,
+                binding.layoutUserBannerFallback,
+            )
             binding.ivUserEventBanner.isVisible = hasBanner
             binding.layoutUserBannerFallback.isVisible = !hasBanner
             binding.tvUserBannerFan.text = "Aturan HKOS ${ev.minFan}-${ev.maxFan} Fan"

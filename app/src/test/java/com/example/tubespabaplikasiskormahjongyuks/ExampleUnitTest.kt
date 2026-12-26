@@ -5,58 +5,63 @@ import com.example.tubespabaplikasiskormahjongyuks.data.model.HkosCalculator
 import com.example.tubespabaplikasiskormahjongyuks.data.model.SeatWind
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UserRole
 import com.example.tubespabaplikasiskormahjongyuks.data.model.WinType
+import com.example.tubespabaplikasiskormahjongyuks.data.remote.UserDto
 import com.example.tubespabaplikasiskormahjongyuks.data.repository.InMemoryMahjongRepository
 import com.example.tubespabaplikasiskormahjongyuks.ui.auth.AuthViewModel
+import com.example.tubespabaplikasiskormahjongyuks.ui.common.ImageLoaderHelper
 import com.example.tubespabaplikasiskormahjongyuks.ui.user.UserUiState
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExampleUnitTest {
 
     @Test
-    fun loginKeywordDetection_routesAdminAndRegularUser() {
-        val adminProfile = InMemoryMahjongRepository.loginWithKeywordRule("panitia.Admin@mahjongyuks.id")
-        assertEquals(UserRole.ADMIN, adminProfile.role)
-
-        val userProfile = InMemoryMahjongRepository.loginWithKeywordRule("pemain@mahjongyuks.id")
-        assertEquals(UserRole.USER, userProfile.role)
+    fun dtoAndEmulatorUrlMapping_convertsBackendPayloadsCorrectly() {
+        val adminDto = UserDto(
+            id = 1L,
+            name = "Panitia Mahjongyuks",
+            email = "admin@mahjongyuks.id",
+            role = "admin",
+            avatarUrl = "http://localhost:3000/uploads/avatars/a.png",
+        )
+        assertEquals(UserRole.ADMIN, adminDto.toDomain().role)
+        assertEquals(
+            "http://127.0.0.1:3000/uploads/avatars/a.png",
+            ImageLoaderHelper.normalizeForEmulator(adminDto.avatarUrl!!),
+        )
     }
 
     @Test
-    fun playerRegistration_validatesFieldsAndPreventsAdminOrDuplicateEmail() {
-        val vm = AuthViewModel()
+    fun playerRegistration_validatesFieldsAndPreventsAdminOrDuplicateEmail() = runBlocking {
+        val vm = AuthViewModel(repository = InMemoryMahjongRepository)
 
-        // Menolak kata kunci "admin" dan konfirmasi password berbeda
         vm.onRegisterNameChanged("Raka Pratama")
         vm.onRegisterEmailChanged("raka.admin@gmail.com")
         vm.onRegisterPasswordChanged("rahasia123")
         vm.onRegisterConfirmPasswordChanged("beda123")
-        assertNull(vm.submitRegister())
+        assertFalse(vm.validateRegisterSnapshot())
         assertNotNull(vm.registerState.value.emailError)
         assertNotNull(vm.registerState.value.confirmPasswordError)
 
-        // Registrasi pemain valid berhasil dan tersimpan di memori
         val uniqueEmail = "raka.${System.currentTimeMillis()}@mahjongyuks.id"
-        vm.onRegisterNameChanged("Raka Pratama")
-        vm.onRegisterEmailChanged(uniqueEmail)
-        vm.onRegisterPasswordChanged("rahasia123")
-        vm.onRegisterConfirmPasswordChanged("rahasia123")
-        val created = vm.submitRegister()
-        assertNotNull(created)
-        assertEquals(UserRole.USER, created?.role)
-        assertEquals("Raka Pratama", created?.name)
+        val regResult = InMemoryMahjongRepository.registerPlayer(
+            name = "Raka Pratama",
+            email = uniqueEmail,
+            password = "rahasia123",
+        )
+        assertTrue(regResult.isSuccess)
+        assertEquals(UserRole.USER, regResult.getOrNull()?.role)
 
-        // Email yang sama tidak boleh didaftarkan dua kali
-        vm.onRegisterNameChanged("Raka Kedua")
-        vm.onRegisterEmailChanged(uniqueEmail)
-        vm.onRegisterPasswordChanged("rahasia123")
-        vm.onRegisterConfirmPasswordChanged("rahasia123")
-        assertNull(vm.submitRegister())
-        assertNotNull(vm.registerState.value.emailError)
+        val dupResult = InMemoryMahjongRepository.registerPlayer(
+            name = "Raka Kedua",
+            email = uniqueEmail,
+            password = "rahasia123",
+        )
+        assertTrue(dupResult.isFailure)
     }
 
     @Test
