@@ -41,7 +41,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:layout_weight="1"
-                    android:text="Detail Turnamen"
+                    android:text="Detail Jadwal"
                     android:textColor="@color/jade_on_header"
                     android:textSize="14sp"
                     android:textStyle="bold" />

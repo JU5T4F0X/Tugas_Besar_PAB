@@ -65,7 +65,7 @@
                         android:id="@+id/tvUserRoleSubtitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Jadwal &amp; Hasil Turnamen Hong Kong Style"
+                        android:text="Jadwal &amp; Hasil Hong Kong Style"
                         android:textColor="@color/jade_on_header"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -97,7 +97,7 @@
                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Cari nama turnamen atau lokasi..."
+                android:hint="Cari nama jadwal atau lokasi..."
                 app:boxBackgroundColor="@color/pure_white"
                 app:boxCornerRadiusBottomEnd="12dp"
                 app:boxCornerRadiusBottomStart="12dp"

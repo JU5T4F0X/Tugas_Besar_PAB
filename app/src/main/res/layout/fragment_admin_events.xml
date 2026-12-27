@@ -37,7 +37,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Atur jadwal turnamen, batas Fan HKOS, dan banner."
+                    android:text="Atur jadwal permainan, meja, dan batas Fan."
                     android:textColor="@color/ink_muted"
                     android:textSize="13sp" />
             </LinearLayout>

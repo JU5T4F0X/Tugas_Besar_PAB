@@ -1,0 +1,5 @@
+{
+  "java.import.gradle.enabled": false,
+  "java.import.gradle.java.home": "/opt/android-studio/jbr",
+  "java.jdt.ls.java.home": "/opt/android-studio/jbr"
+}
