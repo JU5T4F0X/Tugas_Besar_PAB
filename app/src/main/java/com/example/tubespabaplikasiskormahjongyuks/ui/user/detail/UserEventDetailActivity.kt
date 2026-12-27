@@ -19,7 +19,6 @@ import com.example.tubespabaplikasiskormahjongyuks.databinding.ActivityUserEvent
 import com.example.tubespabaplikasiskormahjongyuks.databinding.ItemHomeRowBinding
 import com.example.tubespabaplikasiskormahjongyuks.databinding.ItemSeatRowBinding
 import com.example.tubespabaplikasiskormahjongyuks.databinding.ItemTableCardBinding
-import com.example.tubespabaplikasiskormahjongyuks.ui.common.ImageLoaderHelper
 import com.example.tubespabaplikasiskormahjongyuks.ui.user.UserUiState
 import com.example.tubespabaplikasiskormahjongyuks.ui.user.UserViewModel
 import com.google.android.material.chip.Chip
@@ -124,9 +123,6 @@ class UserEventDetailActivity : AppCompatActivity() {
             }
             return
         }
-
-        val hasBanner = ImageLoaderHelper.loadUriInto(binding.ivDetailBanner, event.bannerUri)
-        binding.cardDetailBanner.isVisible = hasBanner
 
         binding.tvDetailTitle.text = event.title
         binding.tvDetailStatus.text = event.status.label

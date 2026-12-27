@@ -3,13 +3,11 @@ package com.example.tubespabaplikasiskormahjongyuks.ui.admin.events
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
-import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.example.tubespabaplikasiskormahjongyuks.R
 import com.example.tubespabaplikasiskormahjongyuks.data.model.EventStatus
 import com.example.tubespabaplikasiskormahjongyuks.data.model.MahjongEvent
 import com.example.tubespabaplikasiskormahjongyuks.databinding.ItemAdminEventBinding
-import com.example.tubespabaplikasiskormahjongyuks.ui.common.ImageLoaderHelper
 
 data class EventRowUi(
     val event: MahjongEvent,
@@ -56,15 +54,6 @@ class EventAdapter(
             val ev = row.event
             val ctx = binding.root.context
 
-            val loaded = ImageLoaderHelper.loadUriInto(
-                binding.ivEventBanner,
-                ev.bannerUri,
-                binding.layoutBannerFallback,
-            )
-            binding.ivEventBanner.isVisible = loaded
-            binding.layoutBannerFallback.isVisible = !loaded
-            binding.tvBannerRule.text = "HKOS ${ev.minFan}-${ev.maxFan} Fan"
-
             binding.cardEventItem.strokeColor = ContextCompat.getColor(
                 ctx,
                 if (ev.status == EventStatus.ONGOING) R.color.gold else R.color.line_soft,
@@ -90,9 +79,9 @@ class EventAdapter(
                 )
             )
 
-            binding.tvEventDateAndFan.text =
-                "${ev.scheduleLabel} · Min ${ev.minFan} Fan / Limit ${ev.maxFan} Fan"
-            binding.tvEventLocation.text = ev.location
+            binding.tvEventDateAndFan.text = ev.scheduleLabel
+            binding.tvEventLocation.text =
+                "${ev.location} · Min ${ev.minFan} Fan / Limit ${ev.maxFan} Fan"
             binding.tvEventStats.text =
                 "${row.tableCount} Meja · ${row.playerCount}/${row.tableCount * 4} Pemain · ${row.roundCount} Ronde"
             binding.btnEventPlayers.text = "Meja & Pemain"

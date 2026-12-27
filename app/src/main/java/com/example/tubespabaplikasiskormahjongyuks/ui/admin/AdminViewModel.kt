@@ -104,7 +104,22 @@ data class AdminUiState(
     val selectedEvent: MahjongEvent?
         get() = events.firstOrNull { it.id == selectedEventId }
             ?: events.firstOrNull { it.status == EventStatus.ONGOING }
+            ?: events.firstOrNull { it.status == EventStatus.UPCOMING }
             ?: events.firstOrNull()
+
+    /**
+     * Maksimal 3 event aktif terbaru untuk Beranda Admin:
+     * Mengecualikan status Selesai (FINISHED), mengutamakan Berlangsung & Akan Datang,
+     * diurutkan dari yang paling terakhir dibuat (id terbesar).
+     */
+    val monitoredDashboardEvents: List<MahjongEvent>
+        get() = events
+            .filter { it.status == EventStatus.ONGOING || it.status == EventStatus.UPCOMING }
+            .sortedWith(
+                compareBy<MahjongEvent> { if (it.status == EventStatus.ONGOING) 0 else 1 }
+                    .thenByDescending { it.id }
+            )
+            .take(3)
 
     val filteredEvents: List<MahjongEvent>
         get() {
@@ -181,6 +196,7 @@ class AdminViewModel(
 
         val resolvedEvent = events.firstOrNull { it.id == ctrl.selectedEventId }
             ?: events.firstOrNull { it.status == EventStatus.ONGOING }
+            ?: events.firstOrNull { it.status == EventStatus.UPCOMING }
             ?: events.firstOrNull()
 
         val evPlayers = players.filter { it.eventId == resolvedEvent?.id }

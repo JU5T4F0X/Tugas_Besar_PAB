@@ -3,13 +3,11 @@ package com.example.tubespabaplikasiskormahjongyuks.ui.user.events
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
-import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.example.tubespabaplikasiskormahjongyuks.R
 import com.example.tubespabaplikasiskormahjongyuks.data.model.EventStatus
 import com.example.tubespabaplikasiskormahjongyuks.data.model.MahjongEvent
 import com.example.tubespabaplikasiskormahjongyuks.databinding.ItemUserEventBinding
-import com.example.tubespabaplikasiskormahjongyuks.ui.common.ImageLoaderHelper
 
 data class UserEventItemUi(
     val event: MahjongEvent,
@@ -54,15 +52,6 @@ class UserEventAdapter(
             val ev = item.event
             val ctx = binding.root.context
 
-            val hasBanner = ImageLoaderHelper.loadUriInto(
-                binding.ivUserEventBanner,
-                ev.bannerUri,
-                binding.layoutUserBannerFallback,
-            )
-            binding.ivUserEventBanner.isVisible = hasBanner
-            binding.layoutUserBannerFallback.isVisible = !hasBanner
-            binding.tvUserBannerFan.text = "Aturan HKOS ${ev.minFan}-${ev.maxFan} Fan"
-
             binding.cardUserEvent.strokeColor = ContextCompat.getColor(
                 ctx,
                 if (ev.status == EventStatus.ONGOING) R.color.gold else R.color.line_soft,
@@ -88,9 +77,9 @@ class UserEventAdapter(
                 )
             )
 
-            binding.tvUserEventDate.text =
-                "${ev.scheduleLabel} · Min ${ev.minFan} Fan / Limit ${ev.maxFan} Fan"
-            binding.tvUserEventLocation.text = ev.location
+            binding.tvUserEventDate.text = ev.scheduleLabel
+            binding.tvUserEventLocation.text =
+                "${ev.location} · Min ${ev.minFan} Fan / Limit ${ev.maxFan} Fan"
             binding.tvUserEventStats.text =
                 "${item.tableCount} Meja   ·   ${item.playerCount}/${item.tableCount * 4} Pemain   ·   ${item.roundCount} Ronde"
 

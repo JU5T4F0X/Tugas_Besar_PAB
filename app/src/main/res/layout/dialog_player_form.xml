@@ -22,44 +22,23 @@
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/tilPlayerName"
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+            style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:hint="Nama Pemain"
-            app:boxBackgroundColor="@color/pure_white">
+            app:boxBackgroundColor="@color/pure_white"
+            app:helperText="Pilih dari daftar atau ketik nama pemain">
 
-            <com.google.android.material.textfield.TextInputEditText
+            <com.google.android.material.textfield.MaterialAutoCompleteTextView
                 android:id="@+id/etPlayerName"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:completionThreshold="1"
                 android:inputType="textPersonName|textCapWords"
-                android:maxLines="1" />
+                android:maxLines="1"
+                android:popupBackground="@color/pure_white" />
         </com.google.android.material.textfield.TextInputLayout>
-
-        <!-- Pemilih Cepat dari Daftar Akun Member Terdaftar -->
-        <LinearLayout
-            android:id="@+id/layoutQuickPickMembers"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Pilih Cepat Akun Member (Ketuk Nama)"
-                android:textColor="@color/ink_muted"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <com.google.android.material.chip.ChipGroup
-                android:id="@+id/cgQuickMembers"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp" />
-        </LinearLayout>
 
         <!-- Stepper Nomor Meja -->
         <LinearLayout

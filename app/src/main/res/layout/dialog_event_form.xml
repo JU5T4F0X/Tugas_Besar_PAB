@@ -20,84 +20,12 @@
             android:textSize="20sp"
             android:textStyle="bold" />
 
-        <!-- Pratinjau & Pemilih Gambar Banner (PRD FR-11) -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            app:cardBackgroundColor="@color/pure_white"
-            app:cardCornerRadius="12dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/line_soft"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="12dp">
-
-                <FrameLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="104dp"
-                    android:background="@color/jade_mist">
-
-                    <ImageView
-                        android:id="@+id/ivBannerPreview"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:contentDescription="Pratinjau banner"
-                        android:scaleType="centerCrop"
-                        android:visibility="gone" />
-
-                    <TextView
-                        android:id="@+id/tvBannerEmptyHint"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center"
-                        android:text="Belum ada gambar banner dipilih"
-                        android:textColor="@color/jade_deep"
-                        android:textSize="12sp" />
-                </FrameLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnPickBanner"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Pilih Gambar Banner"
-                        android:textAllCaps="false"
-                        android:textColor="@color/jade_deep"
-                        app:cornerRadius="10dp"
-                        app:icon="@drawable/ic_image"
-                        app:iconTint="@color/jade_deep"
-                        app:strokeColor="@color/jade" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnClearBanner"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Hapus Gambar"
-                        android:textAllCaps="false"
-                        android:textColor="@color/error_red"
-                        android:visibility="gone" />
-                </LinearLayout>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/tilEventName"
             style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="14dp"
             android:hint="Nama Event"
             app:boxBackgroundColor="@color/pure_white">
 

@@ -16,69 +16,45 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- Banner Event (Foto Galeri atau Banner Default Jade) -->
-        <FrameLayout
+        <!-- Header Jade: Judul Event di Kiri & Logo Ubin Mahjong di Kanan -->
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="112dp"
-            android:background="@drawable/bg_jade_full">
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_jade_full"
+            android:gravity="center_vertical"
+            android:minHeight="76dp"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="14dp">
 
-            <ImageView
-                android:id="@+id/ivEventBanner"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:contentDescription="Banner event"
-                android:scaleType="centerCrop"
-                android:visibility="gone" />
+            <TextView
+                android:id="@+id/tvEventTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="12dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textColor="@color/pure_white"
+                android:textSize="18sp"
+                android:textStyle="bold" />
 
-            <LinearLayout
-                android:id="@+id/layoutBannerFallback"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingHorizontal="16dp">
+            <FrameLayout
+                android:layout_width="36dp"
+                android:layout_height="44dp"
+                android:background="@drawable/bg_mahjong_tile">
 
-                <LinearLayout
-                    android:layout_width="0dp"
+                <TextView
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/tvBannerRule"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="HKOS 3-10 Fan"
-                        android:textColor="@color/jade_on_header"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="Banner default · Ketuk Edit untuk unggah gambar"
-                        android:textColor="@color/pure_white"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-                <FrameLayout
-                    android:layout_width="36dp"
-                    android:layout_height="44dp"
-                    android:background="@drawable/bg_mahjong_tile">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center"
-                        android:fontFamily="serif"
-                        android:text="發"
-                        android:textColor="@color/jade"
-                        android:textSize="18sp"
-                        android:textStyle="bold" />
-                </FrameLayout>
-            </LinearLayout>
-        </FrameLayout>
+                    android:layout_gravity="center"
+                    android:fontFamily="serif"
+                    android:text="發"
+                    android:textColor="@color/jade"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+            </FrameLayout>
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -89,16 +65,17 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="top"
+                android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <TextView
-                    android:id="@+id/tvEventTitle"
+                    android:id="@+id/tvEventDateAndFan"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:fontFeatureSettings="tnum"
                     android:textColor="@color/ink_dark"
-                    android:textSize="16sp"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -116,18 +93,10 @@
             </LinearLayout>
 
             <TextView
-                android:id="@+id/tvEventDateAndFan"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:textColor="@color/ink_muted"
-                android:textSize="13sp" />
-
-            <TextView
                 android:id="@+id/tvEventLocation"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="4dp"
                 android:textColor="@color/ink_muted"
                 android:textSize="13sp" />
 

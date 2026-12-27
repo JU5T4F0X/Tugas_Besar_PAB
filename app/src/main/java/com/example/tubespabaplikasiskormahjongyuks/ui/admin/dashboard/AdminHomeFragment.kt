@@ -13,10 +13,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.tubespabaplikasiskormahjongyuks.R
+import com.example.tubespabaplikasiskormahjongyuks.data.model.EventPlayer
 import com.example.tubespabaplikasiskormahjongyuks.data.model.EventStatus
+import com.example.tubespabaplikasiskormahjongyuks.data.model.MahjongEvent
+import com.example.tubespabaplikasiskormahjongyuks.data.model.MatchRoundScore
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UiDataMode
 import com.example.tubespabaplikasiskormahjongyuks.data.model.WinType
 import com.example.tubespabaplikasiskormahjongyuks.databinding.FragmentAdminHomeBinding
+import com.example.tubespabaplikasiskormahjongyuks.databinding.ItemDashboardMonitoredEventBinding
 import com.example.tubespabaplikasiskormahjongyuks.databinding.ItemHomeRowBinding
 import com.example.tubespabaplikasiskormahjongyuks.ui.admin.AdminMainActivity
 import com.example.tubespabaplikasiskormahjongyuks.ui.admin.AdminUiState
@@ -58,7 +62,13 @@ class AdminHomeFragment : Fragment() {
             viewModel.openCreateEventForm(switchToEventsTab = true)
         }
         binding.btnQuickPlayer.setOnClickListener {
-            viewModel.openAddPlayerForm(switchToPlayersTab = true)
+            val focusEv = viewModel.uiState.value.monitoredDashboardEvents.firstOrNull()
+            if (focusEv != null) {
+                viewModel.selectEvent(focusEv.id)
+                viewModel.openAddPlayerForm(switchToPlayersTab = true)
+            } else {
+                viewModel.openCreateEventForm(switchToEventsTab = true)
+            }
         }
         binding.stateView.btnRetry.setOnClickListener {
             viewModel.retryDataLoad()
@@ -75,13 +85,17 @@ class AdminHomeFragment : Fragment() {
     }
 
     private fun render(state: AdminUiState) {
-        val totalTables = state.events.sumOf { ev ->
+        val activeEventsAll = state.events.filter { it.status != EventStatus.FINISHED }
+        val activeTablesCount = activeEventsAll.sumOf { ev ->
             ev.effectiveTableCount(state.allPlayers.filter { it.eventId == ev.id })
         }
+
         binding.tvAdminName.text = state.currentUser?.name ?: "Panitia Mahjongyuks"
-        binding.tvMetricEvents.text = state.events.size.toString()
-        binding.tvMetricTables.text = totalTables.toString()
-        binding.tvMetricRounds.text = state.allRounds.size.toString()
+        binding.tvMetricEvents.text = activeEventsAll.size.toString()
+        binding.tvMetricTables.text = activeTablesCount.toString()
+        binding.tvMetricRounds.text = state.allRounds.count { r ->
+            activeEventsAll.any { it.id == r.eventId }
+        }.toString()
 
         when (state.dataMode) {
             UiDataMode.LOADING -> {
@@ -102,15 +116,15 @@ class AdminHomeFragment : Fragment() {
                 binding.stateView.tvErrorDesc.text = "Koneksi terputus. Periksa jaringan lalu muat ulang data meja."
             }
             UiDataMode.NORMAL -> {
-                val activeEvent = state.selectedEvent
-                if (activeEvent == null) {
+                if (state.events.isEmpty()) {
                     binding.layoutNormalContent.isVisible = false
                     binding.stateView.layoutStateRoot.isVisible = true
                     binding.stateView.cardLoading.isVisible = false
                     binding.stateView.cardError.isVisible = false
                     binding.stateView.cardEmpty.isVisible = true
                     binding.stateView.tvEmptyTitle.text = "Belum Ada Event Terjadwal"
-                    binding.stateView.tvEmptyDesc.text = "Buat event pertama untuk mulai membagi meja 4 mata angin dan mencatat skor HKOS."
+                    binding.stateView.tvEmptyDesc.text =
+                        "Buat event pertama untuk mulai membagi meja 4 mata angin dan mencatat skor HKOS."
                     binding.stateView.btnEmptyAction.text = "Buat Event Pertama"
                     return
                 }
@@ -118,50 +132,97 @@ class AdminHomeFragment : Fragment() {
                 binding.stateView.layoutStateRoot.isVisible = false
                 binding.layoutNormalContent.isVisible = true
 
-                binding.btnQuickScore.setOnClickListener {
-                    viewModel.openEventScoring(activeEvent.id)
+                val monitored = state.monitoredDashboardEvents
+                binding.tvMonitoredCount.text = "${monitored.size} / 3 aktif"
+
+                if (monitored.isEmpty()) {
+                    binding.containerMonitoredEvents.isVisible = false
+                    binding.cardNoActiveEvents.isVisible = true
+                    binding.layoutActiveHighlights.isVisible = false
+                    binding.btnQuickScore.setOnClickListener {
+                        viewModel.openCreateEventForm(switchToEventsTab = true)
+                    }
+                    return
                 }
-                binding.btnActiveLeaderboard.setOnClickListener {
-                    viewModel.openEventPlayers(activeEvent.id, PlayersSubView.LEADERBOARD)
+
+                binding.cardNoActiveEvents.isVisible = false
+                binding.containerMonitoredEvents.isVisible = true
+                binding.layoutActiveHighlights.isVisible = true
+
+                renderMonitoredEventCards(monitored, state)
+
+                val primaryEvent = monitored.first()
+                binding.btnQuickScore.setOnClickListener {
+                    viewModel.openEventScoring(primaryEvent.id)
                 }
                 binding.btnSeeAllLeaderboard.setOnClickListener {
-                    viewModel.openEventPlayers(activeEvent.id, PlayersSubView.LEADERBOARD)
-                }
-                binding.btnActiveScoring.setOnClickListener {
-                    viewModel.openEventScoring(activeEvent.id)
+                    viewModel.openEventPlayers(primaryEvent.id, PlayersSubView.LEADERBOARD)
                 }
                 binding.btnSeeAllRounds.setOnClickListener {
-                    viewModel.openEventScoring(activeEvent.id)
+                    viewModel.openEventScoring(primaryEvent.id)
                 }
 
-                binding.tvActiveTitle.text = activeEvent.title
-                binding.tvActiveStatus.text = activeEvent.status.label
-                binding.tvActiveStatus.setBackgroundResource(
-                    when (activeEvent.status) {
-                        EventStatus.ONGOING -> R.drawable.bg_tag_gold
-                        EventStatus.UPCOMING -> R.drawable.bg_tag_jade
-                        EventStatus.FINISHED -> R.drawable.bg_tag_subtle
-                    }
-                )
-                binding.tvActiveMeta.text =
-                    "${activeEvent.scheduleLabel} · ${activeEvent.location} · ${activeEvent.minFan}-${activeEvent.maxFan} Fan"
+                binding.tvTopPlayersHeading.text = "Peringkat Teratas · ${primaryEvent.title}"
+                binding.tvRecentRoundsHeading.text = "Log Skor Terbaru · ${primaryEvent.title}"
 
-                val tableCount = activeEvent.effectiveTableCount(state.selectedEventPlayers)
-                binding.tvActiveSummary.text =
-                    "$tableCount Meja   ·   ${state.selectedEventPlayers.size}/${tableCount * 4} Pemain   ·   ${state.selectedEventRounds.size} Ronde"
+                val primaryPlayers = state.allPlayers
+                    .filter { it.eventId == primaryEvent.id }
+                    .sortedWith(compareByDescending<EventPlayer> { it.totalScore }.thenBy { it.playerName })
+                val primaryRounds = state.allRounds.filter { it.eventId == primaryEvent.id }
 
-                renderTopPlayers(state)
-                renderRecentRounds(state)
+                renderTopPlayers(primaryPlayers)
+                renderRecentRounds(primaryPlayers, primaryRounds)
             }
         }
     }
 
-    private fun renderTopPlayers(state: AdminUiState) {
+    private fun renderMonitoredEventCards(monitored: List<MahjongEvent>, state: AdminUiState) {
+        val container = binding.containerMonitoredEvents
+        container.removeAllViews()
+        val ctx = requireContext()
+
+        monitored.forEach { ev ->
+            val card = ItemDashboardMonitoredEventBinding.inflate(layoutInflater, container, false)
+            val evPlayers = state.allPlayers.filter { it.eventId == ev.id }
+            val evRounds = state.allRounds.filter { it.eventId == ev.id }
+            val tableCount = ev.effectiveTableCount(evPlayers)
+
+            card.cardMonitoredRoot.strokeColor = ContextCompat.getColor(
+                ctx,
+                if (ev.status == EventStatus.ONGOING) R.color.gold else R.color.line_soft,
+            )
+            card.tvMonitoredTitle.text = ev.title
+            card.tvMonitoredStatus.text = ev.status.label
+            card.tvMonitoredStatus.setBackgroundResource(
+                if (ev.status == EventStatus.ONGOING) R.drawable.bg_tag_gold else R.drawable.bg_tag_jade
+            )
+            card.tvMonitoredStatus.setTextColor(
+                ContextCompat.getColor(
+                    ctx,
+                    if (ev.status == EventStatus.ONGOING) R.color.gold_deep else R.color.jade_deep,
+                )
+            )
+            card.tvMonitoredMeta.text =
+                "${ev.scheduleLabel} · ${ev.location} · ${ev.minFan}-${ev.maxFan} Fan"
+            card.tvMonitoredSummary.text =
+                "$tableCount Meja   ·   ${evPlayers.size}/${tableCount * 4} Pemain   ·   ${evRounds.size} Ronde"
+
+            card.btnMonitoredPlayers.setOnClickListener {
+                viewModel.openEventPlayers(ev.id, PlayersSubView.TABLES)
+            }
+            card.btnMonitoredScoring.setOnClickListener {
+                viewModel.openEventScoring(ev.id)
+            }
+            container.addView(card.root)
+        }
+    }
+
+    private fun renderTopPlayers(players: List<EventPlayer>) {
         val container = binding.containerTopPlayers
         container.removeAllViews()
-        val top = state.leaderboardPlayers.take(3)
+        val top = players.take(3)
         if (top.isEmpty()) {
-            container.addView(makeEmptyHint("Belum ada pemain terdaftar di event ini."))
+            container.addView(makeEmptyHint("Belum ada pemain terdaftar di event aktif ini."))
             return
         }
         top.forEachIndexed { idx, player ->
@@ -172,30 +233,26 @@ class AdminHomeFragment : Fragment() {
             )
             row.tvRowTitle.text = player.playerName
             row.tvRowSubtitle.text = "Meja ${player.tableNumber} · Kursi ${player.seatWind.kanji} ${player.seatWind.apiValue}"
-            row.tvRowScore.text = if (player.totalScore > 0) "+${player.totalScore}" else "${player.totalScore}"
+            row.tvRowScore.text = if (player.totalScore > 0) "+${player.totalScore}" else "0"
             row.tvRowScore.setTextColor(
                 ContextCompat.getColor(
                     requireContext(),
-                    when {
-                        player.totalScore > 0 -> R.color.jade
-                        player.totalScore < 0 -> R.color.error_red
-                        else -> R.color.ink_muted
-                    }
+                    if (player.totalScore > 0) R.color.jade else R.color.ink_muted,
                 )
             )
             container.addView(row.root)
         }
     }
 
-    private fun renderRecentRounds(state: AdminUiState) {
+    private fun renderRecentRounds(players: List<EventPlayer>, rounds: List<MatchRoundScore>) {
         val container = binding.containerRecentRounds
         container.removeAllViews()
-        val recent = state.selectedEventRounds.take(4)
+        val recent = rounds.take(4)
         if (recent.isEmpty()) {
-            container.addView(makeEmptyHint("Belum ada ronde tercatat pada event ini."))
+            container.addView(makeEmptyHint("Belum ada ronde tercatat pada event aktif ini."))
             return
         }
-        val playersMap = state.selectedEventPlayers.associateBy { it.id }
+        val playersMap = players.associateBy { it.id }
         recent.forEach { round ->
             val row = ItemHomeRowBinding.inflate(layoutInflater, container, false)
             row.tvBadgeLeft.text = round.windRound.kanji

@@ -1,7 +1,9 @@
 package com.example.tubespabaplikasiskormahjongyuks
 
 import com.example.tubespabaplikasiskormahjongyuks.data.model.EventPlayer
+import com.example.tubespabaplikasiskormahjongyuks.data.model.EventStatus
 import com.example.tubespabaplikasiskormahjongyuks.data.model.HkosCalculator
+import com.example.tubespabaplikasiskormahjongyuks.data.model.MahjongEvent
 import com.example.tubespabaplikasiskormahjongyuks.data.model.SeatWind
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UserRole
 import com.example.tubespabaplikasiskormahjongyuks.data.model.WinType
@@ -9,6 +11,7 @@ import com.example.tubespabaplikasiskormahjongyuks.data.model.WinningHand
 import com.example.tubespabaplikasiskormahjongyuks.data.model.WinningHandCalculator
 import com.example.tubespabaplikasiskormahjongyuks.data.remote.UserDto
 import com.example.tubespabaplikasiskormahjongyuks.data.repository.InMemoryMahjongRepository
+import com.example.tubespabaplikasiskormahjongyuks.ui.admin.AdminUiState
 import com.example.tubespabaplikasiskormahjongyuks.ui.auth.AuthViewModel
 import com.example.tubespabaplikasiskormahjongyuks.ui.common.EventDateFormatter
 import com.example.tubespabaplikasiskormahjongyuks.ui.common.ImageLoaderHelper
@@ -244,5 +247,23 @@ class ExampleUnitTest {
         // Serialisasi dan parsing kode ke/dari backend
         val codes = WinningHandCalculator.toCodes(limitHands)
         assertEquals(limitHands.sortedBy { it.ordinal }, WinningHand.parseCodes(codes))
+    }
+
+    @Test
+    fun adminDashboardMonitoredEvents_excludesFinishedAndCapsAtThreeLatestActive() {
+        val sampleEvents = listOf(
+            MahjongEvent(1L, 1L, "Event Lama Selesai", "20 Des 2026", location = "A", status = EventStatus.FINISHED),
+            MahjongEvent(2L, 1L, "Upcoming 1", "27 Des 2026", location = "A", status = EventStatus.UPCOMING),
+            MahjongEvent(3L, 1L, "Ongoing 1", "26 Des 2026", location = "A", status = EventStatus.ONGOING),
+            MahjongEvent(4L, 1L, "Upcoming 2", "28 Des 2026", location = "A", status = EventStatus.UPCOMING),
+            MahjongEvent(5L, 1L, "Upcoming 3 Terbaru", "29 Des 2026", location = "A", status = EventStatus.UPCOMING),
+            MahjongEvent(6L, 1L, "Baru Selesai", "26 Des 2026", location = "A", status = EventStatus.FINISHED),
+        )
+        val adminState = AdminUiState(events = sampleEvents)
+        val monitored = adminState.monitoredDashboardEvents
+
+        assertEquals(3, monitored.size)
+        assertTrue(monitored.none { it.status == EventStatus.FINISHED })
+        assertEquals(listOf(3L, 5L, 4L), monitored.map { it.id })
     }
 }

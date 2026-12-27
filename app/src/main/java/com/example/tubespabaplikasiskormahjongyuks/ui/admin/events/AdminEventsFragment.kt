@@ -1,14 +1,11 @@
 package com.example.tubespabaplikasiskormahjongyuks.ui.admin.events
 
 import android.content.Context
-import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
@@ -26,7 +23,6 @@ import com.example.tubespabaplikasiskormahjongyuks.databinding.FragmentAdminEven
 import com.example.tubespabaplikasiskormahjongyuks.ui.admin.AdminUiState
 import com.example.tubespabaplikasiskormahjongyuks.ui.admin.AdminViewModel
 import com.example.tubespabaplikasiskormahjongyuks.ui.common.EventDateFormatter
-import com.example.tubespabaplikasiskormahjongyuks.ui.common.ImageLoaderHelper
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -43,21 +39,6 @@ class AdminEventsFragment : Fragment() {
     private lateinit var eventAdapter: EventAdapter
     private var activeFormDialog: BottomSheetDialog? = null
     private var activeFormBinding: DialogEventFormBinding? = null
-
-    private val bannerPicker = registerForActivityResult(
-        ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
-            runCatching {
-                requireContext().contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                )
-            }
-            viewModel.updateEventForm { it.copy(bannerUri = uri.toString(), removeBanner = false) }
-            refreshDialogBanner(uri.toString())
-        }
-    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -135,7 +116,7 @@ class AdminEventsFragment : Fragment() {
                 binding.stateView.cardLoading.isVisible = true
                 binding.stateView.cardError.isVisible = false
                 binding.stateView.cardEmpty.isVisible = false
-                binding.stateView.tvLoadingTitle.text = "Memuat daftar event dan banner..."
+                binding.stateView.tvLoadingTitle.text = "Memuat daftar jadwal pertandingan..."
             }
             UiDataMode.ERROR -> {
                 binding.rvEvents.isVisible = false
@@ -257,17 +238,7 @@ class AdminEventsFragment : Fragment() {
 
         activeFormDialog = dialog
         activeFormBinding = formBinding
-        refreshDialogBanner(form.bannerUri)
 
-        formBinding.btnPickBanner.setOnClickListener {
-            bannerPicker.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-            )
-        }
-        formBinding.btnClearBanner.setOnClickListener {
-            viewModel.updateEventForm { it.copy(bannerUri = null, removeBanner = true) }
-            refreshDialogBanner(null)
-        }
         formBinding.btnCancelEvent.setOnClickListener {
             viewModel.dismissEventForm()
         }
@@ -404,15 +375,6 @@ class AdminEventsFragment : Fragment() {
         formBinding.tvEventTableCount.text = "$tableCount Meja"
         formBinding.tvTableCapacityHint.text =
             "Kapasitas ${tableCount * 4} kursi pemain (4 mata angin/meja)"
-    }
-
-    private fun refreshDialogBanner(uriString: String?) {
-        val fb = activeFormBinding ?: return
-        val hasImage = ImageLoaderHelper.loadUriInto(fb.ivBannerPreview, uriString)
-        fb.ivBannerPreview.isVisible = hasImage
-        fb.tvBannerEmptyHint.isVisible = !hasImage
-        fb.btnClearBanner.isVisible = hasImage
-        fb.btnPickBanner.text = if (hasImage) "Ganti Gambar" else "Pilih Gambar Banner"
     }
 
     private fun syncFormErrors(state: AdminUiState) {

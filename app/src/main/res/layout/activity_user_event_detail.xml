@@ -59,25 +59,6 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardDetailBanner"
-                android:layout_width="match_parent"
-                android:layout_height="124dp"
-                android:layout_marginTop="10dp"
-                android:visibility="gone"
-                app:cardCornerRadius="14dp"
-                app:cardElevation="0dp"
-                app:strokeColor="@color/gold"
-                app:strokeWidth="1dp">
-
-                <ImageView
-                    android:id="@+id/ivDetailBanner"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:contentDescription="Banner event"
-                    android:scaleType="centerCrop" />
-            </com.google.android.material.card.MaterialCardView>
-
             <TextView
                 android:id="@+id/tvDetailTitle"
                 android:layout_width="match_parent"

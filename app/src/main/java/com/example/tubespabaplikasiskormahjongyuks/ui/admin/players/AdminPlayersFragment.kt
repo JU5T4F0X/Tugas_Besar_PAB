@@ -1,9 +1,12 @@
 package com.example.tubespabaplikasiskormahjongyuks.ui.admin.players
 
+import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
+import android.widget.Filter
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
@@ -37,6 +40,7 @@ class AdminPlayersFragment : Fragment() {
 
     private var playerDialog: BottomSheetDialog? = null
     private var playerDialogBinding: DialogPlayerFormBinding? = null
+    private var lastSuggestedCandidates: List<String> = emptyList()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -90,6 +94,7 @@ class AdminPlayersFragment : Fragment() {
             playerDialog?.dismiss()
             playerDialog = null
             playerDialogBinding = null
+            lastSuggestedCandidates = emptyList()
         } else if (state.playerForm.isOpen) {
             syncPlayerDialogState(state)
         }
@@ -337,7 +342,8 @@ class AdminPlayersFragment : Fragment() {
             if (form.editingId == null) "Daftarkan Pemain ke Meja" else "Ubah Kursi / Nama Pemain"
         db.btnSavePlayer.text =
             if (form.editingId == null) "Tempatkan Pemain" else "Simpan Kursi"
-        db.etPlayerName.setText(form.playerName)
+        db.etPlayerName.setDropDownBackgroundResource(R.color.pure_white)
+        db.etPlayerName.setText(form.playerName, false)
         db.tvSelectedTable.text = "Meja ${form.tableNumber}"
 
         when (form.seatWind) {
@@ -384,6 +390,7 @@ class AdminPlayersFragment : Fragment() {
         dialog.setOnDismissListener {
             playerDialog = null
             playerDialogBinding = null
+            lastSuggestedCandidates = emptyList()
             if (viewModel.uiState.value.playerForm.isOpen) {
                 viewModel.dismissPlayerForm()
             }
@@ -391,6 +398,7 @@ class AdminPlayersFragment : Fragment() {
 
         playerDialog = dialog
         playerDialogBinding = db
+        lastSuggestedCandidates = emptyList()
         syncPlayerDialogState(viewModel.uiState.value)
         dialog.show()
     }
@@ -406,25 +414,79 @@ class AdminPlayersFragment : Fragment() {
 
         val seatedNamesLower = state.selectedEventPlayers
             .filter { it.id != form.editingId }
-            .map { it.playerName.lowercase() }
+            .map { it.playerName.trim().lowercase() }
             .toSet()
-        val availableMembers = state.registeredUsers.filter {
-            it.name.lowercase() !in seatedNamesLower
-        }
 
-        db.layoutQuickPickMembers.isVisible = availableMembers.isNotEmpty()
-        db.cgQuickMembers.removeAllViews()
-        availableMembers.forEach { member ->
-            val chip = Chip(requireContext()).apply {
-                text = member.name
-                isCheckable = false
-                setOnClickListener {
-                    db.etPlayerName.setText(member.name)
-                    db.etPlayerName.setSelection(member.name.length)
-                    viewModel.updatePlayerForm { it.copy(playerName = member.name, errorMessage = null) }
+        val candidateMap = linkedMapOf<String, String>()
+        state.registeredUsers.forEach { user ->
+            val clean = user.name.trim()
+            val key = clean.lowercase()
+            if (clean.isNotEmpty() && key !in seatedNamesLower && key !in candidateMap) {
+                candidateMap[key] = clean
+            }
+        }
+        state.allPlayers.forEach { existing ->
+            val clean = existing.playerName.trim()
+            val key = clean.lowercase()
+            if (clean.isNotEmpty() && key !in seatedNamesLower && key !in candidateMap) {
+                candidateMap[key] = clean
+            }
+        }
+        val candidates = candidateMap.values.sortedBy { it.lowercase() }
+
+        if (candidates != lastSuggestedCandidates) {
+            lastSuggestedCandidates = candidates
+            db.etPlayerName.setAdapter(
+                PlayerSuggestionAdapter(requireContext(), candidates)
+            )
+        }
+    }
+
+    /**
+     * Adapter dropdown & autocomplete yang menampilkan seluruh kandidat saat panah dropdown diketuk
+     * serta menyaring rekomendasi nama yang cocok (startsWith diutamakan, lalu contains) saat diketik.
+     */
+    private class PlayerSuggestionAdapter(
+        context: Context,
+        private val allNames: List<String>,
+    ) : ArrayAdapter<String>(context, R.layout.item_player_dropdown, ArrayList(allNames)) {
+
+        private val filteredItems = ArrayList<String>(allNames)
+
+        override fun getCount(): Int = filteredItems.size
+
+        override fun getItem(position: Int): String? = filteredItems.getOrNull(position)
+
+        override fun getFilter(): Filter = object : Filter() {
+            override fun performFiltering(constraint: CharSequence?): FilterResults {
+                val query = constraint?.toString()?.trim().orEmpty()
+                val matches = if (query.isEmpty()) {
+                    allNames
+                } else {
+                    val starts = allNames.filter { it.startsWith(query, ignoreCase = true) }
+                    val contains = allNames.filter {
+                        !it.startsWith(query, ignoreCase = true) &&
+                            it.contains(query, ignoreCase = true)
+                    }
+                    starts + contains
+                }
+                return FilterResults().apply {
+                    values = matches
+                    count = matches.size
                 }
             }
-            db.cgQuickMembers.addView(chip)
+
+            @Suppress("UNCHECKED_CAST")
+            override fun publishResults(constraint: CharSequence?, results: FilterResults?) {
+                filteredItems.clear()
+                val list = results?.values as? List<String>
+                if (!list.isNullOrEmpty()) {
+                    filteredItems.addAll(list)
+                    notifyDataSetChanged()
+                } else {
+                    notifyDataSetInvalidated()
+                }
+            }
         }
     }
 
