@@ -32,7 +32,6 @@ interface MahjongRepository {
     suspend fun refreshAllData(): Result<Unit>
     suspend fun registerPlayer(name: String, email: String, password: String): Result<UserProfile>
     suspend fun login(email: String, password: String): Result<UserProfile>
-    fun loginAsGuest(): UserProfile
     suspend fun logout()
     suspend fun updateProfile(name: String, avatarUri: String?): Result<UserProfile>
 
@@ -172,17 +171,6 @@ object InMemoryMahjongRepository : MahjongRepository {
         )
         _currentUser.value = profile
         return profile
-    }
-
-    override fun loginAsGuest(): UserProfile {
-        val guest = UserProfile(
-            id = 0L,
-            name = "Pengunjung",
-            email = "guest@mahjongyuks.local",
-            role = UserRole.GUEST,
-        )
-        _currentUser.value = guest
-        return guest
     }
 
     override suspend fun logout() {
@@ -407,16 +395,12 @@ object InMemoryMahjongRepository : MahjongRepository {
             WinType.DISCARD -> listOfNotNull(discarderPlayerId)
             WinType.ZIMO -> tablePlayers.filter { it.id != winnerPlayerId }.map { it.id }
         }
-        val eachPayment = when (winType) {
-            WinType.DRAW -> 0
-            WinType.DISCARD -> HkosCalculator.discardBasePoints(effectiveFan)
-            WinType.ZIMO -> HkosCalculator.zimoPerLoserPoints(effectiveFan)
-        }
         val winnerGain = when (winType) {
             WinType.DRAW -> 0
-            WinType.DISCARD -> eachPayment
-            WinType.ZIMO -> eachPayment * opponents.size
+            WinType.DISCARD -> HkosCalculator.discardBasePoints(effectiveFan)
+            WinType.ZIMO -> HkosCalculator.zimoTotalPoints(effectiveFan)
         }
+        val eachPayment = 0
 
         val nowLabel = LocalTime.now().format(timeFormatter)
         val currentRounds = _rounds.value
@@ -478,25 +462,10 @@ object InMemoryMahjongRepository : MahjongRepository {
     ): List<EventPlayer> {
         val totals = mutableMapOf<Long, Int>()
         for (round in rounds) {
-            when (round.winType) {
-                WinType.DRAW -> Unit
-                WinType.DISCARD -> {
-                    val wId = round.winnerPlayerId
-                    val dId = round.discarderPlayerId
-                    if (wId != null && dId != null) {
-                        totals[wId] = (totals[wId] ?: 0) + round.pointsDelta
-                        totals[dId] = (totals[dId] ?: 0) - round.loserPaymentEach
-                    }
-                }
-                WinType.ZIMO -> {
-                    val wId = round.winnerPlayerId
-                    if (wId != null) {
-                        totals[wId] = (totals[wId] ?: 0) + round.pointsDelta
-                        for (oppId in round.opponentIdsAtRound) {
-                            totals[oppId] = (totals[oppId] ?: 0) - round.loserPaymentEach
-                        }
-                    }
-                }
+            if (round.winType == WinType.DRAW) continue
+            val wId = round.winnerPlayerId
+            if (wId != null && round.pointsDelta > 0) {
+                totals[wId] = (totals[wId] ?: 0) + round.pointsDelta
             }
         }
         return players.map { player ->
@@ -576,7 +545,7 @@ object InMemoryMahjongRepository : MahjongRepository {
             winType = WinType.ZIMO,
             fanCount = 5,
             pointsDelta = 96,
-            loserPaymentEach = 32,
+            loserPaymentEach = 0,
             opponentIdsAtRound = listOf(5L, 7L, 8L),
             recordedAt = "19:40",
         ),
@@ -591,7 +560,7 @@ object InMemoryMahjongRepository : MahjongRepository {
             winType = WinType.DISCARD,
             fanCount = 4,
             pointsDelta = 32,
-            loserPaymentEach = 32,
+            loserPaymentEach = 0,
             opponentIdsAtRound = listOf(4L),
             recordedAt = "19:25",
         ),
@@ -606,7 +575,7 @@ object InMemoryMahjongRepository : MahjongRepository {
             winType = WinType.ZIMO,
             fanCount = 3,
             pointsDelta = 24,
-            loserPaymentEach = 8,
+            loserPaymentEach = 0,
             opponentIdsAtRound = listOf(2L, 3L, 4L),
             recordedAt = "19:05",
         ),

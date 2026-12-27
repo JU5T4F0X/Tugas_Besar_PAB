@@ -62,7 +62,7 @@ class MainActivity : AppCompatActivity() {
         // Lanjutkan sesi otomatis bila token JWT masih tersimpan di SharedPreferences
         val savedToken = SessionManager.getToken()
         val savedUser = SessionManager.getSavedUser()
-        if (!savedToken.isNullOrBlank() && savedUser != null && savedUser.role != UserRole.GUEST) {
+        if (!savedToken.isNullOrBlank() && savedUser != null) {
             RemoteMahjongRepository.syncSessionFromStorage()
             navigateByRole(savedUser)
         }
@@ -98,11 +98,6 @@ class MainActivity : AppCompatActivity() {
             attemptLogin()
         }
 
-        binding.btnGuest.setOnClickListener {
-            val guestProfile = authViewModel.continueAsGuest()
-            navigateByRole(guestProfile)
-        }
-
         binding.btnGoRegister.setOnClickListener {
             registerLauncher.launch(Intent(this, RegisterActivity::class.java))
         }
@@ -113,7 +108,6 @@ class MainActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 authViewModel.formState.collect { state ->
                     binding.btnLogin.isEnabled = !state.isLoading
-                    binding.btnGuest.isEnabled = !state.isLoading
                     binding.btnLogin.text =
                         if (state.isLoading) "Memverifikasi..." else "Masuk ke Akun"
 
@@ -145,7 +139,7 @@ class MainActivity : AppCompatActivity() {
             UserRole.ADMIN -> {
                 startActivity(Intent(this, AdminMainActivity::class.java))
             }
-            UserRole.USER, UserRole.GUEST -> {
+            UserRole.USER -> {
                 startActivity(Intent(this, UserMainActivity::class.java))
             }
         }

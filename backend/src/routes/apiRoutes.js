@@ -82,7 +82,8 @@ router.post(
 router.put('/scores/:id', verifyToken, requireAdmin, scoreController.updateScore);       // #17 Token (Admin)
 router.delete('/scores/:id', verifyToken, requireAdmin, scoreController.deleteScore);    // #18 Token (Admin)
 
-// 19. Leaderboard & Pencarian Pemain
+// 19. Leaderboard Per Event & Leaderboard Global Komunitas
+router.get('/leaderboard', playerController.getGlobalLeaderboard);             // Akumulasi seluruh event (?search=)
 router.get('/events/:id/leaderboard', playerController.getEventLeaderboard);   // #19 Publik / Guest (?search=)
 
 module.exports = router;

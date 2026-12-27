@@ -71,13 +71,13 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun hkosCalculator_matchesPrdConversionTable() {
+    fun hkosCalculator_matchesAccumulativeNoMinusTable() {
         assertEquals(16, HkosCalculator.discardBasePoints(3))
-        assertEquals(8, HkosCalculator.zimoPerLoserPoints(3))
+        assertEquals(24, HkosCalculator.zimoTotalPoints(3))
         assertEquals(64, HkosCalculator.discardBasePoints(5))
-        assertEquals(32, HkosCalculator.zimoPerLoserPoints(5))
+        assertEquals(96, HkosCalculator.zimoTotalPoints(5))
         assertEquals(256, HkosCalculator.discardBasePoints(8))
-        assertEquals(128, HkosCalculator.zimoPerLoserPoints(10))
+        assertEquals(384, HkosCalculator.zimoTotalPoints(10))
 
         val tablePlayers = listOf(
             EventPlayer(1, 1, playerName = "A", tableNumber = 1, seatWind = SeatWind.EAST),
@@ -94,8 +94,7 @@ class ExampleUnitTest {
             fanCount = 3,
         )
         assertEquals(24, zimoImpacts.first { it.playerId == 1L }.delta)
-        assertTrue(zimoImpacts.filter { it.playerId != 1L }.all { it.delta == -8 })
-        assertEquals(0, zimoImpacts.sumOf { it.delta })
+        assertTrue(zimoImpacts.filter { it.playerId != 1L }.all { it.delta == 0 })
 
         val discardImpacts = HkosCalculator.calculateImpacts(
             tablePlayers = tablePlayers,
@@ -105,30 +104,51 @@ class ExampleUnitTest {
             fanCount = 4,
         )
         assertEquals(32, discardImpacts.first { it.playerId == 2L }.delta)
-        assertEquals(-32, discardImpacts.first { it.playerId == 4L }.delta)
+        assertEquals(0, discardImpacts.first { it.playerId == 4L }.delta)
         assertEquals(0, discardImpacts.first { it.playerId == 1L }.delta)
-        assertEquals(0, discardImpacts.sumOf { it.delta })
+        assertTrue(discardImpacts.all { it.delta >= 0 })
     }
 
     @Test
-    fun userUiState_filtersEventsAndLeaderboardAndDetectsGuestMode() {
-        val guestProfile = InMemoryMahjongRepository.loginAsGuest()
-        val guestState = UserUiState(
-            currentUser = guestProfile,
+    fun userUiState_filtersEventsAndLeaderboardForMember() {
+        val memberProfile = InMemoryMahjongRepository.loginWithKeywordRule("pemain@mahjongyuks.id")
+        val memberState = UserUiState(
+            currentUser = memberProfile,
             events = InMemoryMahjongRepository.events.value,
             allPlayers = InMemoryMahjongRepository.players.value,
             allRounds = InMemoryMahjongRepository.rounds.value,
             eventSearchQuery = "Dago",
             leaderboardSearchQuery = "Nadia",
         )
-        assertTrue(guestState.isGuest)
-        assertEquals(1, guestState.filteredEvents.size)
-        assertTrue(guestState.leaderboardPlayers.all { it.playerName.contains("Nadia") })
+        assertEquals(UserRole.USER, memberState.currentUser?.role)
+        assertEquals(1, memberState.filteredEvents.size)
+        assertTrue(memberState.leaderboardPlayers.all { it.playerName.contains("Nadia") })
 
-        val memberProfile = InMemoryMahjongRepository.loginWithKeywordRule("pemain@mahjongyuks.id")
-        val memberState = guestState.copy(currentUser = memberProfile, eventSearchQuery = "")
-        assertFalse(memberState.isGuest)
-        assertTrue(memberState.filteredEvents.size >= 3)
+        val allEventsState = memberState.copy(eventSearchQuery = "")
+        assertTrue(allEventsState.filteredEvents.size >= 3)
+
+        // Uji akumulasi Leaderboard Global lintas event untuk pemain dengan nama sama
+        val extraEventPlayer = EventPlayer(
+            id = 99L,
+            eventId = 2L,
+            playerName = "Hendra Tan",
+            tableNumber = 1,
+            seatWind = SeatWind.SOUTH,
+            totalScore = 96,
+        )
+        val globalState = memberState.copy(
+            allPlayers = InMemoryMahjongRepository.players.value + extraEventPlayer,
+            leaderboardSearchQuery = "",
+        )
+        val hendraGlobal = globalState.globalLeaderboard.first { it.playerName == "Hendra Tan" }
+        assertEquals(2, hendraGlobal.eventsPlayed)
+        assertTrue(hendraGlobal.totalScore >= 120)
+        assertEquals(1, hendraGlobal.rank)
+
+        // Pencarian mempertahankan peringkat global asli pemain
+        val filteredGlobal = globalState.copy(leaderboardSearchQuery = "Meilin").globalLeaderboard
+        assertEquals(1, filteredGlobal.size)
+        assertTrue(filteredGlobal.first().rank > 1)
     }
 
     @Test

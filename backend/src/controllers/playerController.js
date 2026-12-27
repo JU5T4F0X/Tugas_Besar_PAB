@@ -310,6 +310,71 @@ async function getEventLeaderboard(req, res, next) {
   }
 }
 
+/**
+ * Endpoint Pendukung: GET /api/leaderboard?search= (Publik)
+ * Akumulasi total poin keseluruhan pemain dari seluruh event tanpa mengubah struktur database.
+ */
+async function getGlobalLeaderboard(req, res, next) {
+  try {
+    const search = String(req.query.search || '').trim().toLowerCase();
+    const pool = getPool();
+
+    const [players] = await pool.query(
+      'SELECT id, event_id, player_name, total_score FROM players ORDER BY id ASC'
+    );
+    const [winningScores] = await pool.query(
+      "SELECT winner_player_id FROM match_scores WHERE win_type <> 'draw' AND winner_player_id IS NOT NULL"
+    );
+
+    const winsByPlayerId = new Map();
+    for (const row of winningScores) {
+      const pid = Number(row.winner_player_id);
+      winsByPlayerId.set(pid, (winsByPlayerId.get(pid) || 0) + 1);
+    }
+
+    const grouped = new Map();
+    for (const p of players) {
+      const cleanName = String(p.player_name || '').trim();
+      const key = cleanName.toLowerCase();
+      if (!grouped.has(key)) {
+        grouped.set(key, {
+          player_name: cleanName,
+          eventIds: new Set(),
+          rounds_won: 0,
+          total_score: 0,
+        });
+      }
+      const bucket = grouped.get(key);
+      bucket.eventIds.add(Number(p.event_id));
+      bucket.total_score += Number(p.total_score || 0);
+      bucket.rounds_won += winsByPlayerId.get(Number(p.id)) || 0;
+    }
+
+    const ranked = Array.from(grouped.values())
+      .sort(
+        (a, b) =>
+          b.total_score - a.total_score ||
+          b.rounds_won - a.rounds_won ||
+          a.player_name.localeCompare(b.player_name)
+      )
+      .map((entry, idx) => ({
+        rank: idx + 1,
+        player_name: entry.player_name,
+        events_played: entry.eventIds.size,
+        rounds_won: entry.rounds_won,
+        total_score: entry.total_score,
+      }));
+
+    const filtered = search
+      ? ranked.filter((row) => row.player_name.toLowerCase().includes(search))
+      : ranked;
+
+    return sendSuccess(res, 'Leaderboard global komunitas berhasil diambil.', filtered, 200);
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   listRegisteredUsers,
   listEventPlayers,
@@ -317,4 +382,5 @@ module.exports = {
   updatePlayer,
   deletePlayer,
   getEventLeaderboard,
+  getGlobalLeaderboard,
 };

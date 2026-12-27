@@ -385,7 +385,7 @@ class AdminScoringFragment : Fragment() {
             val rawFan = WinningHandCalculator.rawFan(form.selectedHands)
             val isLimit = WinningHandCalculator.isLimit(form.selectedHands, event.maxFan)
             val baseDiscard = HkosCalculator.discardBasePoints(form.fanCount)
-            val perLoserZimo = HkosCalculator.zimoPerLoserPoints(form.fanCount)
+            val totalZimo = HkosCalculator.zimoTotalPoints(form.fanCount)
 
             binding.tvFanValue.text = when {
                 isLimit -> "${form.fanCount} Fan (Limit)"
@@ -404,9 +404,9 @@ class AdminScoringFragment : Fragment() {
                 form.fanCount < event.minFan ->
                     "Kurang ${event.minFan - form.fanCount} Fan lagi dari syarat minimal event (${event.minFan} Fan)"
                 form.winType == WinType.ZIMO ->
-                    "Zimo: $perLoserZimo poin dari tiap lawan"
+                    "Zimo: +$totalZimo poin untuk pemenang (tanpa pengurangan lawan)"
                 else ->
-                    "Discard: $baseDiscard poin dari Discarder"
+                    "Discard: +$baseDiscard poin untuk pemenang (tanpa pengurangan lawan)"
             }
         }
 

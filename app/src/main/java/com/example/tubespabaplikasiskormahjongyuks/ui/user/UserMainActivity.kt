@@ -10,7 +10,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.tubespabaplikasiskormahjongyuks.R
 import com.example.tubespabaplikasiskormahjongyuks.databinding.ActivityUserMainBinding
-import com.example.tubespabaplikasiskormahjongyuks.ui.auth.RegisterActivity
 import com.example.tubespabaplikasiskormahjongyuks.ui.user.detail.UserEventDetailActivity
 import com.example.tubespabaplikasiskormahjongyuks.ui.user.events.UserEventsFragment
 import com.example.tubespabaplikasiskormahjongyuks.ui.user.leaderboard.UserLeaderboardFragment
@@ -19,7 +18,7 @@ import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.launch
 
 /**
- * Activity utama untuk Pemain Terdaftar (User) dan Pengunjung (Guest).
+ * Activity utama untuk Pemain Terdaftar (User).
  * Menyediakan akses baca (Read-Only) ke jadwal event, skor ronde HKOS, leaderboard, serta profil akun.
  */
 class UserMainActivity : AppCompatActivity() {
@@ -104,14 +103,6 @@ class UserMainActivity : AppCompatActivity() {
     fun returnToLogin() {
         lifecycleScope.launch {
             viewModel.logoutSession()
-            finish()
-        }
-    }
-
-    fun openRegisterFromGuest() {
-        lifecycleScope.launch {
-            viewModel.logoutSession()
-            startActivity(Intent(this@UserMainActivity, RegisterActivity::class.java))
             finish()
         }
     }

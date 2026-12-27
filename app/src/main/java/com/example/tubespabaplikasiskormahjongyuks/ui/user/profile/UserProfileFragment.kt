@@ -19,7 +19,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.tubespabaplikasiskormahjongyuks.R
 import com.example.tubespabaplikasiskormahjongyuks.data.model.HkosCalculator
-import com.example.tubespabaplikasiskormahjongyuks.data.model.UiDataMode
 import com.example.tubespabaplikasiskormahjongyuks.databinding.FragmentUserProfileBinding
 import com.example.tubespabaplikasiskormahjongyuks.ui.common.ImageLoaderHelper
 import com.example.tubespabaplikasiskormahjongyuks.ui.user.UserMainActivity
@@ -89,25 +88,6 @@ class UserProfileFragment : Fragment() {
             }
         }
 
-        binding.btnGuestRegisterNow.setOnClickListener {
-            (activity as? UserMainActivity)?.openRegisterFromGuest()
-        }
-
-        binding.btnGuestGoLogin.setOnClickListener {
-            (activity as? UserMainActivity)?.returnToLogin()
-        }
-
-        binding.cgUserDataMode.setOnCheckedStateChangeListener { _, checkedIds ->
-            val mode = when (checkedIds.firstOrNull()) {
-                R.id.chipUserModeLoading -> UiDataMode.LOADING
-                R.id.chipUserModeError -> UiDataMode.ERROR
-                else -> UiDataMode.NORMAL
-            }
-            if (viewModel.uiState.value.dataMode != mode) {
-                viewModel.setDataMode(mode)
-            }
-        }
-
         binding.btnUserLogout.setOnClickListener {
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle("Keluar dari Akun?")
@@ -127,50 +107,32 @@ class UserProfileFragment : Fragment() {
     }
 
     private fun render(state: UserUiState) {
-        val isGuest = state.isGuest
-        binding.cardMemberAccount.isVisible = !isGuest
-        binding.btnUserLogout.isVisible = !isGuest
-        binding.cardGuestStatus.isVisible = isGuest
+        binding.cardMemberAccount.isVisible = true
+        binding.btnUserLogout.isVisible = true
+        binding.tvUserProfileHeading.text = "Profil Pemain"
+        binding.tvUserProfileSubheading.text =
+            "Kelola identitas akun dan foto profil member Mahjongyuks."
 
-        if (isGuest) {
-            binding.tvUserProfileHeading.text = "Status Pengunjung"
-            binding.tvUserProfileSubheading.text =
-                "Anda sedang menjelajah dalam mode tamu (akses baca)."
-        } else {
-            binding.tvUserProfileHeading.text = "Profil Pemain"
-            binding.tvUserProfileSubheading.text =
-                "Kelola identitas akun dan foto profil member Mahjongyuks."
-
-            val user = state.currentUser
-            val name = user?.name ?: "Pemain Mahjongyuks"
-            if (!nameInitialized) {
-                binding.etMemberName.setText(name)
-                nameInitialized = true
-            }
-            currentAvatarUri = user?.avatarUri
-            binding.tvMemberEmail.text = user?.email ?: "-"
-            binding.tvUserInitial.text = name.firstOrNull()?.uppercase() ?: "P"
-
-            val hasAvatar = ImageLoaderHelper.loadUriInto(
-                binding.ivUserAvatar,
-                currentAvatarUri,
-                binding.tvUserInitial,
-            )
-            binding.ivUserAvatar.isVisible = hasAvatar
-            binding.tvUserInitial.isVisible = !hasAvatar
-            binding.btnUserRemoveAvatar.isVisible = hasAvatar
-            binding.btnUserPickAvatar.text =
-                if (hasAvatar) "Ganti Foto Profil" else "Unggah Foto Profil"
+        val user = state.currentUser
+        val name = user?.name ?: "Pemain Mahjongyuks"
+        if (!nameInitialized) {
+            binding.etMemberName.setText(name)
+            nameInitialized = true
         }
+        currentAvatarUri = user?.avatarUri
+        binding.tvMemberEmail.text = user?.email ?: "-"
+        binding.tvUserInitial.text = name.firstOrNull()?.uppercase() ?: "P"
 
-        val modeChip = when (state.dataMode) {
-            UiDataMode.NORMAL -> R.id.chipUserModeNormal
-            UiDataMode.LOADING -> R.id.chipUserModeLoading
-            UiDataMode.ERROR -> R.id.chipUserModeError
-        }
-        if (binding.cgUserDataMode.checkedChipId != modeChip) {
-            binding.cgUserDataMode.check(modeChip)
-        }
+        val hasAvatar = ImageLoaderHelper.loadUriInto(
+            binding.ivUserAvatar,
+            currentAvatarUri,
+            binding.tvUserInitial,
+        )
+        binding.ivUserAvatar.isVisible = hasAvatar
+        binding.tvUserInitial.isVisible = !hasAvatar
+        binding.btnUserRemoveAvatar.isVisible = hasAvatar
+        binding.btnUserPickAvatar.text =
+            if (hasAvatar) "Ganti Foto Profil" else "Unggah Foto Profil"
     }
 
     private fun populateHkosTable() {
@@ -186,8 +148,8 @@ class UserProfileFragment : Fragment() {
                 setPadding(padH, padV, padH, padV)
             }
             row.addView(makeCell(fanLabel, 1.1f, R.color.ink_dark, false))
-            row.addView(makeCell("$discardPts poin", 1.0f, R.color.ink_dark, true))
-            row.addView(makeCell("$zimoPts (+${zimoPts * 3})", 1.2f, R.color.jade_deep, true))
+            row.addView(makeCell("+$discardPts poin", 1.0f, R.color.ink_dark, true))
+            row.addView(makeCell("+$zimoPts poin", 1.2f, R.color.jade_deep, true))
             container.addView(row)
         }
     }

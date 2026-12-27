@@ -160,18 +160,6 @@ object RemoteMahjongRepository : MahjongRepository {
             }
         }
 
-    override fun loginAsGuest(): UserProfile {
-        val guest = UserProfile(
-            id = 0L,
-            name = "Pengunjung",
-            email = "guest@mahjongyuks.local",
-            role = UserRole.GUEST,
-        )
-        SessionManager.saveSession(token = null, user = guest)
-        _currentUser.value = guest
-        return guest
-    }
-
     override suspend fun logout() = withContext(Dispatchers.IO) {
         if (!SessionManager.getToken().isNullOrBlank()) {
             runCatching { api.logout() }

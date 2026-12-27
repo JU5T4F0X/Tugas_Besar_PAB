@@ -16,7 +16,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Papan Peringkat"
+            android:text="Papan Peringkat Global"
             android:textColor="@color/ink_dark"
             android:textSize="24sp"
             android:textStyle="bold" />
@@ -25,26 +25,23 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="Pantau perolehan poin pemain per turnamen secara transparan."
+            android:text="Akumulasi total poin pemain dari seluruh event Mahjongyuks."
             android:textColor="@color/ink_muted"
             android:textSize="13sp" />
 
-        <!-- Pemilih Event -->
-        <HorizontalScrollView
-            android:id="@+id/scrollUserLbEvents"
+        <!-- Ringkasan Akumulasi Global -->
+        <TextView
+            android:id="@+id/tvGlobalSummary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:scrollbars="none">
-
-            <com.google.android.material.chip.ChipGroup
-                android:id="@+id/cgUserLbEvents"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                app:selectionRequired="true"
-                app:singleLine="true"
-                app:singleSelection="true" />
-        </HorizontalScrollView>
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_tag_jade"
+            android:fontFeatureSettings="tnum"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="8dp"
+            android:textColor="@color/jade_deep"
+            android:textSize="12sp"
+            android:textStyle="bold" />
 
         <!-- Search Bar Nama Pemain (PRD FR-10) -->
         <com.google.android.material.textfield.TextInputLayout
@@ -53,7 +50,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:hint="Cari nama pemain di leaderboard..."
+            android:hint="Cari nama pemain di peringkat global..."
             app:boxBackgroundColor="@color/pure_white"
             app:boxCornerRadiusBottomEnd="12dp"
             app:boxCornerRadiusBottomStart="12dp"
@@ -130,7 +127,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Peringkat #1 Sementara"
+                            android:text="Pemuncak Klasemen Global"
                             android:textColor="@color/gold_deep"
                             android:textSize="11sp"
                             android:textStyle="bold" />
@@ -199,7 +196,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Pemain &amp; Kursi Meja"
+                            android:text="Pemain &amp; Partisipasi"
                             android:textColor="@color/jade_deep"
                             android:textSize="13sp"
                             android:textStyle="bold" />
@@ -220,20 +217,6 @@
                         android:orientation="vertical" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnOpenEventRounds"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="14dp"
-                android:text="Lihat Log Skor Ronde &amp; Kursi Meja"
-                android:textAllCaps="false"
-                android:textColor="@color/jade_deep"
-                app:cornerRadius="12dp"
-                app:icon="@drawable/ic_nav_scoring"
-                app:iconTint="@color/jade_deep"
-                app:strokeColor="@color/jade" />
         </LinearLayout>
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

@@ -3,7 +3,6 @@ package com.example.tubespabaplikasiskormahjongyuks.data.model
 enum class UserRole(val label: String) {
     ADMIN("Admin Panitia"),
     USER("Pemain Terdaftar"),
-    GUEST("Pengunjung (Guest)"),
 }
 
 data class UserProfile(
@@ -101,7 +100,8 @@ enum class UiDataMode(val label: String) {
 }
 
 /**
- * Kalkulator resmi poin Mahjong Hong Kong Old Style (HKOS) sesuai tabel konversi PRD FR-08.
+ * Kalkulator poin akumulatif Mahjongyuks (Hong Kong Style - Non-Judi / Tanpa Minus).
+ * Pemenang mendapat poin penuh (Zimo = 1,5x Discard), pemain lain tetap 0 tanpa pengurangan.
  */
 object HkosCalculator {
 
@@ -117,15 +117,15 @@ object HkosCalculator {
         else -> 256 // 8-13 Fan (Limit)
     }
 
-    fun zimoPerLoserPoints(fan: Int): Int = discardBasePoints(fan) / 2
+    fun zimoTotalPoints(fan: Int): Int = (discardBasePoints(fan) * 3) / 2
 
     val referenceRows: List<Triple<String, Int, Int>> = listOf(
-        Triple("3 Fan", 16, 8),
-        Triple("4 Fan", 32, 16),
-        Triple("5 Fan", 64, 32),
-        Triple("6 Fan", 96, 48),
-        Triple("7 Fan", 128, 64),
-        Triple("8-10 Fan (Limit)", 256, 128),
+        Triple("3 Fan", 16, 24),
+        Triple("4 Fan", 32, 48),
+        Triple("5 Fan", 64, 96),
+        Triple("6 Fan", 96, 144),
+        Triple("7 Fan", 128, 192),
+        Triple("8-10 Fan (Limit)", 256, 384),
     )
 
     fun calculateImpacts(
@@ -146,24 +146,18 @@ object HkosCalculator {
                     emptyList()
                 } else {
                     tablePlayers.map { player ->
-                        val delta = when (player.id) {
-                            winnerId -> base
-                            discarderId -> -base
-                            else -> 0
-                        }
+                        val delta = if (player.id == winnerId) base else 0
                         PlayerScoreImpact(player.id, player.playerName, player.seatWind, delta)
                     }
                 }
             }
             WinType.ZIMO -> {
-                val perLoser = zimoPerLoserPoints(fanCount)
-                val opponents = tablePlayers.filter { it.id != winnerId }
-                if (winnerId == null || opponents.isEmpty()) {
+                val winnerGain = zimoTotalPoints(fanCount)
+                if (winnerId == null || tablePlayers.none { it.id == winnerId }) {
                     emptyList()
                 } else {
-                    val winnerGain = perLoser * opponents.size
                     tablePlayers.map { player ->
-                        val delta = if (player.id == winnerId) winnerGain else -perLoser
+                        val delta = if (player.id == winnerId) winnerGain else 0
                         PlayerScoreImpact(player.id, player.playerName, player.seatWind, delta)
                     }
                 }

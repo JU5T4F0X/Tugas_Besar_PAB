@@ -13,7 +13,7 @@ import com.example.tubespabaplikasiskormahjongyuks.data.model.WinningHandCalcula
 import com.example.tubespabaplikasiskormahjongyuks.databinding.ItemUserRoundBinding
 
 /**
- * Adapter Read-Only untuk menampilkan riwayat skor ronde permainan bagi Pemain dan Guest.
+ * Adapter Read-Only untuk menampilkan riwayat skor ronde permainan bagi Pemain.
  */
 class UserRoundAdapter : RecyclerView.Adapter<UserRoundAdapter.ViewHolder>() {
 
@@ -72,14 +72,14 @@ class UserRoundAdapter : RecyclerView.Adapter<UserRoundAdapter.ViewHolder>() {
                 WinType.ZIMO -> {
                     binding.tvUserRoundSub.isVisible = true
                     binding.tvUserRoundSub.text =
-                        "${round.opponentIdsAtRound.size} lawan masing-masing -${round.loserPaymentEach} poin"
+                        "Ambil sendiri (Self-Draw) · poin penuh tanpa pengurangan"
                     binding.tvUserRoundSub.setTextColor(ContextCompat.getColor(ctx, R.color.ink_muted))
                 }
                 WinType.DISCARD -> {
                     binding.tvUserRoundSub.isVisible = true
                     binding.tvUserRoundSub.text =
-                        "Ubin buangan dari ${discarder ?: "-"} (-${round.loserPaymentEach} poin)"
-                    binding.tvUserRoundSub.setTextColor(ContextCompat.getColor(ctx, R.color.error_red))
+                        "Dari buangan ${discarder ?: "-"} · tanpa pengurangan poin"
+                    binding.tvUserRoundSub.setTextColor(ContextCompat.getColor(ctx, R.color.ink_muted))
                 }
                 WinType.DRAW -> {
                     binding.tvUserRoundSub.isVisible = false

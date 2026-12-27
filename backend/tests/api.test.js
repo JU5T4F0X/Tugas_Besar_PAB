@@ -6,7 +6,7 @@ const app = require('../src/app');
 const { setPoolForTesting } = require('../src/config/db');
 const {
   discardBasePoints,
-  zimoPerLoserPoints,
+  zimoTotalPoints,
   computeRoundResult,
   recalculateTotalsMap,
 } = require('../src/utils/hkosCalculator');
@@ -329,13 +329,13 @@ function createInMemoryMysqlPool() {
   };
 }
 
-test('HkosCalculator menghitung konversi Fan ke Poin sesuai tabel PRD FR-08', () => {
+test('HkosCalculator menghitung konversi Fan ke Poin akumulatif tanpa minus sesuai PRD FR-08', () => {
   assert.equal(discardBasePoints(3), 16);
-  assert.equal(zimoPerLoserPoints(3), 8);
+  assert.equal(zimoTotalPoints(3), 24);
   assert.equal(discardBasePoints(5), 64);
-  assert.equal(zimoPerLoserPoints(5), 32);
+  assert.equal(zimoTotalPoints(5), 96);
   assert.equal(discardBasePoints(8), 256);
-  assert.equal(zimoPerLoserPoints(10), 128);
+  assert.equal(zimoTotalPoints(10), 384);
 
   const tablePlayers = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }];
   const zimo = computeRoundResult({
@@ -348,8 +348,21 @@ test('HkosCalculator menghitung konversi Fan ke Poin sesuai tabel PRD FR-08', ()
     maxFan: 10,
   });
   assert.equal(zimo.pointsDelta, 48);
-  assert.equal(zimo.loserPaymentEach, 16);
+  assert.equal(zimo.loserPaymentEach, 0);
   assert.deepEqual(zimo.opponentIds, [2, 3, 4]);
+
+  const discard = computeRoundResult({
+    winType: 'discard',
+    fanCount: 4,
+    winnerPlayerId: 2,
+    discarderPlayerId: 4,
+    tablePlayers,
+    minFan: 3,
+    maxFan: 10,
+  });
+  assert.equal(discard.pointsDelta, 32);
+  assert.equal(discard.loserPaymentEach, 0);
+  assert.equal(discard.discarderId, 4);
 
   const totals = recalculateTotalsMap(tablePlayers, [
     {
@@ -357,14 +370,22 @@ test('HkosCalculator menghitung konversi Fan ke Poin sesuai tabel PRD FR-08', ()
       winner_player_id: 1,
       discarder_player_id: null,
       points_delta: 48,
-      loser_payment_each: 16,
+      loser_payment_each: 0,
       opponent_ids_json: '[2,3,4]',
+    },
+    {
+      win_type: 'discard',
+      winner_player_id: 2,
+      discarder_player_id: 4,
+      points_delta: 32,
+      loser_payment_each: 0,
+      opponent_ids_json: '[4]',
     },
   ]);
   assert.equal(totals.get(1), 48);
-  assert.equal(totals.get(2), -16);
-  assert.equal(totals.get(3), -16);
-  assert.equal(totals.get(4), -16);
+  assert.equal(totals.get(2), 32);
+  assert.equal(totals.get(3), 0);
+  assert.equal(totals.get(4), 0);
 });
 
 test('Integrasi HTTP Express: Auth, RBAC, Multipart Upload, Skoring HKOS, Leaderboard, & Logout', async () => {

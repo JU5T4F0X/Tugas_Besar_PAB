@@ -76,17 +76,17 @@ Berdasarkan diagram BPMN **Sistem Skoring Mahjongyuks** yang dipadukan dengan al
 
 #### 5.3. Sistem Skoring Mahjong Hong Kong Style (CRUD Entitas 3 - Khusus Admin)
 * **FR-07 (Input Hasil Ronde):** Admin memilih Pemenang (*Winner*), Tipe Kemenangan (*Discard / Chut Chung*, *Self-Draw / Zimo*, atau *Draw*), dan Jumlah *Fan* (minimal 3 Fan hingga limit 8/10/13 Fan).
-* **FR-08 (Kalkulasi Poin Otomatis):** Sistem otomatis mengonversi *Fan* menjadi poin dan memperbarui skor pemain.
-  * *Referensi Tabel Konversi Dasar HKOS (dapat disesuaikan dengan aturan internal Mahjongyuks):*
+* **FR-08 (Kalkulasi Poin Otomatis):** Sistem otomatis mengonversi *Fan* menjadi poin secara **akumulatif tanpa pengurangan (non-judi / tanpa nilai minus)**. Pemenang *Self-Draw (Zimo)* menerima 1,5x poin *Discard*, sedangkan pemain lain tetap `0` (identitas *Discarder* tetap dicatat sebagai riwayat ronde).
+  * *Referensi Tabel Konversi Poin Akumulatif Mahjongyuks (Hong Kong Style):*
 
-    | Fan | Poin Dasar (*Discard*) | Poin *Self-Draw* (per pemain kalah) |
-    | :--- | :--- | :--- |
-    | 3 Fan | 16 poin | 8 poin (total +24) |
-    | 4 Fan | 32 poin | 16 poin (total +48) |
-    | 5 Fan | 64 poin | 32 poin (total +96) |
-    | 6 Fan | 64 / 96 poin | 32 / 48 poin |
-    | 7 Fan | 128 poin | 64 poin |
-    | 8-10 Fan (Limit) | 256 poin | 128 poin |
+    | Fan | Poin *Discard* (buangan lawan) | Poin *Self-Draw / Zimo* (ambil sendiri) | Pemain lain |
+    | :--- | :--- | :--- | :--- |
+    | 3 Fan | +16 poin | +24 poin | 0 |
+    | 4 Fan | +32 poin | +48 poin | 0 |
+    | 5 Fan | +64 poin | +96 poin | 0 |
+    | 6 Fan | +96 poin | +144 poin | 0 |
+    | 7 Fan | +128 poin | +192 poin | 0 |
+    | 8-10 Fan (Limit) | +256 poin | +384 poin | 0 |
 
 * **FR-09 (Riwayat, Edit & Hapus Skor):** Admin dapat melihat log skor per ronde, mengubah, atau menghapus skor jika terjadi kesalahan input.
 

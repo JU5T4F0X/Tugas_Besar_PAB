@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Halaman Detail Event, Leaderboard (dengan pencarian pemain), Riwayat Skor Ronde, & Pembagian Meja
- * dalam mode Read-Only untuk Pemain Terdaftar (User) maupun Pengunjung (Guest).
+ * dalam mode Read-Only untuk Pemain Terdaftar (User).
  */
 class UserEventDetailActivity : AppCompatActivity() {
 
@@ -230,7 +230,7 @@ class UserEventDetailActivity : AppCompatActivity() {
         binding.stateView.layoutStateRoot.isVisible = false
         binding.cardDetailLeaderboard.isVisible = true
 
-        val currentName = if (!state.isGuest) state.currentUser?.name.orEmpty() else ""
+        val currentName = state.currentUser?.name.orEmpty()
         val container = binding.containerDetailLeaderboard
         container.removeAllViews()
 
@@ -335,7 +335,7 @@ class UserEventDetailActivity : AppCompatActivity() {
         binding.containerDetailTables.isVisible = true
 
         val grouped = evPlayers.groupBy { it.tableNumber }
-        val currentName = if (!state.isGuest) state.currentUser?.name.orEmpty() else ""
+        val currentName = state.currentUser?.name.orEmpty()
         val container = binding.containerDetailTables
         container.removeAllViews()
 

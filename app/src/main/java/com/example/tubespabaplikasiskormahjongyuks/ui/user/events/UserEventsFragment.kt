@@ -88,15 +88,9 @@ class UserEventsFragment : Fragment() {
 
     private fun render(state: UserUiState) {
         val user = state.currentUser
-        if (state.isGuest) {
-            binding.tvUserGreetingName.text = "Pengunjung Mahjongyuks"
-            binding.tvUserRoleSubtitle.text = "Mode Tamu · Akses Baca Jadwal & Skor"
-            binding.tvUserRoleBadge.text = "Guest"
-        } else {
-            binding.tvUserGreetingName.text = user?.name ?: "Pemain Mahjongyuks"
-            binding.tvUserRoleSubtitle.text = "Jadwal & Hasil Turnamen Hong Kong Style"
-            binding.tvUserRoleBadge.text = "Member"
-        }
+        binding.tvUserGreetingName.text = user?.name ?: "Pemain Mahjongyuks"
+        binding.tvUserRoleSubtitle.text = "Jadwal & Hasil Turnamen Hong Kong Style"
+        binding.tvUserRoleBadge.text = "Member"
 
         binding.chipUserAll.text = "Semua (${state.events.size})"
         binding.chipUserOngoing.text =

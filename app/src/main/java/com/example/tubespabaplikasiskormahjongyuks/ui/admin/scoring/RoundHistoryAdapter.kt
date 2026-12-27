@@ -84,13 +84,13 @@ class RoundHistoryAdapter(
                 WinType.DISCARD -> {
                     binding.tvRoundLoserDetail.isVisible = true
                     binding.tvRoundLoserDetail.text =
-                        "Buangan dari ${discarder ?: "-"} (-${round.loserPaymentEach} poin)"
-                    binding.tvRoundLoserDetail.setTextColor(ContextCompat.getColor(ctx, R.color.error_red))
+                        "Dari buangan ${discarder ?: "-"} · tanpa pengurangan poin"
+                    binding.tvRoundLoserDetail.setTextColor(ContextCompat.getColor(ctx, R.color.ink_muted))
                 }
                 WinType.ZIMO -> {
                     binding.tvRoundLoserDetail.isVisible = true
                     binding.tvRoundLoserDetail.text =
-                        "${round.opponentIdsAtRound.size} lawan masing-masing -${round.loserPaymentEach} poin"
+                        "Ambil sendiri (Self-Draw) · poin penuh tanpa pengurangan"
                     binding.tvRoundLoserDetail.setTextColor(ContextCompat.getColor(ctx, R.color.ink_muted))
                 }
                 WinType.DRAW -> {

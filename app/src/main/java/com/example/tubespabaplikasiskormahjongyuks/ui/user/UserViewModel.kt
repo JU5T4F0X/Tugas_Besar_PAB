@@ -8,7 +8,7 @@ import com.example.tubespabaplikasiskormahjongyuks.data.model.MahjongEvent
 import com.example.tubespabaplikasiskormahjongyuks.data.model.MatchRoundScore
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UiDataMode
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UserProfile
-import com.example.tubespabaplikasiskormahjongyuks.data.model.UserRole
+import com.example.tubespabaplikasiskormahjongyuks.data.model.WinType
 import com.example.tubespabaplikasiskormahjongyuks.data.repository.MahjongRepository
 import com.example.tubespabaplikasiskormahjongyuks.data.repository.RemoteMahjongRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +25,14 @@ enum class UserTab {
     PROFILE,
 }
 
+data class GlobalLeaderboardEntry(
+    val rank: Int,
+    val playerName: String,
+    val eventsPlayed: Int,
+    val roundsWon: Int,
+    val totalScore: Int,
+)
+
 data class UserUiState(
     val currentUser: UserProfile? = null,
     val activeTab: UserTab = UserTab.EVENTS,
@@ -38,9 +46,6 @@ data class UserUiState(
     val leaderboardSearchQuery: String = "",
     val snackbarMessage: String? = null,
 ) {
-    val isGuest: Boolean
-        get() = currentUser?.role == UserRole.GUEST
-
     val filteredEvents: List<MahjongEvent>
         get() {
             val q = eventSearchQuery.trim()
@@ -79,6 +84,46 @@ data class UserUiState(
             return selectedEventPlayers
                 .sortedWith(compareByDescending<EventPlayer> { it.totalScore }.thenBy { it.playerName })
                 .filter { q.isEmpty() || it.playerName.contains(q, ignoreCase = true) }
+        }
+
+    /** Akumulasi peringkat global seluruh event (dikelompokkan berdasarkan nama pemain). */
+    val globalLeaderboard: List<GlobalLeaderboardEntry>
+        get() {
+            val winsByPlayerId = allRounds
+                .asSequence()
+                .filter { it.winType != WinType.DRAW && it.winnerPlayerId != null }
+                .groupingBy { it.winnerPlayerId!! }
+                .eachCount()
+
+            val rankedAll = allPlayers
+                .groupBy { it.playerName.trim().lowercase() }
+                .values
+                .map { entries ->
+                    val displayName = entries.first().playerName.trim()
+                    val eventCount = entries.map { it.eventId }.distinct().size
+                    val wins = entries.sumOf { winsByPlayerId[it.id] ?: 0 }
+                    val score = entries.sumOf { it.totalScore }
+                    GlobalLeaderboardEntry(
+                        rank = 0,
+                        playerName = displayName,
+                        eventsPlayed = eventCount,
+                        roundsWon = wins,
+                        totalScore = score,
+                    )
+                }
+                .sortedWith(
+                    compareByDescending<GlobalLeaderboardEntry> { it.totalScore }
+                        .thenByDescending { it.roundsWon }
+                        .thenBy { it.playerName.lowercase() }
+                )
+                .mapIndexed { idx, entry -> entry.copy(rank = idx + 1) }
+
+            val q = leaderboardSearchQuery.trim()
+            return if (q.isEmpty()) {
+                rankedAll
+            } else {
+                rankedAll.filter { it.playerName.contains(q, ignoreCase = true) }
+            }
         }
 }
 

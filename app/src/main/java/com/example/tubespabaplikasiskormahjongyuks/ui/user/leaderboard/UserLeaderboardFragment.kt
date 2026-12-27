@@ -16,13 +16,15 @@ import com.example.tubespabaplikasiskormahjongyuks.R
 import com.example.tubespabaplikasiskormahjongyuks.data.model.UiDataMode
 import com.example.tubespabaplikasiskormahjongyuks.databinding.FragmentUserLeaderboardBinding
 import com.example.tubespabaplikasiskormahjongyuks.databinding.ItemHomeRowBinding
-import com.example.tubespabaplikasiskormahjongyuks.ui.user.UserMainActivity
 import com.example.tubespabaplikasiskormahjongyuks.ui.user.UserUiState
 import com.example.tubespabaplikasiskormahjongyuks.ui.user.UserViewModel
-import com.example.tubespabaplikasiskormahjongyuks.ui.user.detail.UserEventDetailActivity
-import com.google.android.material.chip.Chip
 import kotlinx.coroutines.launch
 
+/**
+ * Halaman Papan Peringkat Global Komunitas:
+ * Menampilkan akumulasi poin pemain dari seluruh event yang diikuti.
+ * Untuk peringkat khusus 1 event, pengguna membuka Detail Event dari tab Jadwal.
+ */
 class UserLeaderboardFragment : Fragment() {
 
     private var _binding: FragmentUserLeaderboardBinding? = null
@@ -60,32 +62,16 @@ class UserLeaderboardFragment : Fragment() {
     }
 
     private fun render(state: UserUiState) {
-        val activeEvent = state.selectedEvent
-        binding.scrollUserLbEvents.isVisible = state.events.isNotEmpty()
-        binding.tilUserLbSearch.isVisible =
-            activeEvent != null && state.dataMode == UiDataMode.NORMAL
+        val totalUniquePlayers = state.allPlayers
+            .map { it.playerName.trim().lowercase() }
+            .distinct()
+            .size
+        val hasPlayers = totalUniquePlayers > 0
 
-        if (state.events.isEmpty() || activeEvent == null) {
-            binding.layoutLbContent.isVisible = false
-            binding.stateView.layoutStateRoot.isVisible = true
-            binding.stateView.cardLoading.isVisible = false
-            binding.stateView.cardError.isVisible = false
-            binding.stateView.cardEmpty.isVisible = true
-            binding.stateView.tvEmptyTitle.text = "Belum Ada Turnamen Terdaftar"
-            binding.stateView.tvEmptyDesc.text =
-                "Papan peringkat akan tampil setelah panitia menerbitkan jadwal pertandingan."
-            binding.stateView.btnEmptyAction.isVisible = false
-            return
-        }
-
-        renderEventChips(state, activeEvent.id)
-
-        binding.btnOpenEventRounds.setOnClickListener {
-            (activity as? UserMainActivity)?.openEventDetail(
-                eventId = activeEvent.id,
-                initialSection = UserEventDetailActivity.SECTION_SCORES,
-            )
-        }
+        binding.tvGlobalSummary.isVisible = state.dataMode == UiDataMode.NORMAL && state.events.isNotEmpty()
+        binding.tvGlobalSummary.text =
+            "Akumulasi ${state.events.size} Event   ·   $totalUniquePlayers Pemain   ·   ${state.allRounds.size} Ronde"
+        binding.tilUserLbSearch.isVisible = hasPlayers && state.dataMode == UiDataMode.NORMAL
 
         when (state.dataMode) {
             UiDataMode.LOADING -> {
@@ -94,7 +80,7 @@ class UserLeaderboardFragment : Fragment() {
                 binding.stateView.cardLoading.isVisible = true
                 binding.stateView.cardError.isVisible = false
                 binding.stateView.cardEmpty.isVisible = false
-                binding.stateView.tvLoadingTitle.text = "Memuat papan peringkat turnamen..."
+                binding.stateView.tvLoadingTitle.text = "Memuat papan peringkat global..."
             }
             UiDataMode.ERROR -> {
                 binding.layoutLbContent.isVisible = false
@@ -107,7 +93,7 @@ class UserLeaderboardFragment : Fragment() {
                     "Terjadi kendala saat mengambil data skor pemain."
             }
             UiDataMode.NORMAL -> {
-                val standings = state.leaderboardPlayers
+                val standings = state.globalLeaderboard
                 if (standings.isEmpty()) {
                     binding.layoutLbContent.isVisible = false
                     binding.stateView.layoutStateRoot.isVisible = true
@@ -117,10 +103,13 @@ class UserLeaderboardFragment : Fragment() {
 
                     val searching = state.leaderboardSearchQuery.isNotBlank()
                     binding.stateView.tvEmptyTitle.text =
-                        if (searching) "Pemain Tidak Ditemukan" else "Belum Ada Pemain Terdaftar"
+                        if (searching) "Pemain Tidak Ditemukan" else "Belum Ada Data Peringkat"
                     binding.stateView.tvEmptyDesc.text =
-                        if (searching) "Tidak ditemukan peserta bernama \"${state.leaderboardSearchQuery}\" di ${activeEvent.title}."
-                        else "Panitia belum menempatkan pemain ke meja untuk event ini."
+                        if (searching) {
+                            "Tidak ditemukan pemain bernama \"${state.leaderboardSearchQuery}\" di peringkat global."
+                        } else {
+                            "Peringkat keseluruhan akan tampil setelah panitia mendaftarkan pemain pada event."
+                        }
                     binding.stateView.btnEmptyAction.isVisible = searching
                     binding.stateView.btnEmptyAction.text = "Bersihkan Pencarian"
                     binding.stateView.btnEmptyAction.setOnClickListener {
@@ -135,59 +124,41 @@ class UserLeaderboardFragment : Fragment() {
 
                 val leader = standings.first()
                 binding.cardLeaderHighlight.isVisible = state.leaderboardSearchQuery.isBlank()
-                binding.tvLeaderWind.text = leader.seatWind.kanji
+                binding.tvLeaderWind.text = "#1"
                 binding.tvLeaderName.text = leader.playerName
                 binding.tvLeaderTable.text =
-                    "Meja ${leader.tableNumber} · Kursi ${leader.seatWind.labelId}"
+                    "${leader.eventsPlayed} Event diikuti · ${leader.roundsWon} kali menang ronde"
                 binding.tvLeaderScore.text =
-                    if (leader.totalScore > 0) "+${leader.totalScore}" else "${leader.totalScore}"
+                    if (leader.totalScore > 0) "+${leader.totalScore}" else "0"
 
-                val currentName = if (!state.isGuest) state.currentUser?.name.orEmpty() else ""
+                val currentName = state.currentUser?.name.orEmpty()
                 val container = binding.containerUserLbRows
                 container.removeAllViews()
 
-                standings.forEachIndexed { idx, player ->
+                standings.forEach { entry ->
                     val row = ItemHomeRowBinding.inflate(layoutInflater, container, false)
-                    row.tvBadgeLeft.text = "${idx + 1}"
+                    row.tvBadgeLeft.text = "${entry.rank}"
                     row.tvBadgeLeft.setBackgroundResource(
-                        if (idx == 0) R.drawable.bg_wind_tile_gold else R.drawable.bg_wind_tile
+                        if (entry.rank == 1) R.drawable.bg_wind_tile_gold else R.drawable.bg_wind_tile
                     )
                     val isMe = currentName.isNotBlank() &&
-                        player.playerName.equals(currentName, ignoreCase = true)
+                        entry.playerName.equals(currentName, ignoreCase = true)
                     row.tvRowTitle.text =
-                        if (isMe) "${player.playerName} (Anda)" else player.playerName
+                        if (isMe) "${entry.playerName} (Anda)" else entry.playerName
                     row.tvRowSubtitle.text =
-                        "Meja ${player.tableNumber} · Kursi ${player.seatWind.kanji} ${player.seatWind.apiValue}"
+                        "${entry.eventsPlayed} Event · ${entry.roundsWon} menang ronde"
 
-                    val sc = player.totalScore
-                    row.tvRowScore.text = if (sc > 0) "+$sc" else "$sc"
+                    val sc = entry.totalScore
+                    row.tvRowScore.text = if (sc > 0) "+$sc" else "0"
                     row.tvRowScore.setTextColor(
                         ContextCompat.getColor(
                             requireContext(),
-                            when {
-                                sc > 0 -> R.color.jade
-                                sc < 0 -> R.color.error_red
-                                else -> R.color.ink_muted
-                            }
+                            if (sc > 0) R.color.jade else R.color.ink_muted,
                         )
                     )
                     container.addView(row.root)
                 }
             }
-        }
-    }
-
-    private fun renderEventChips(state: UserUiState, selectedId: Long) {
-        val cg = binding.cgUserLbEvents
-        cg.removeAllViews()
-        state.events.forEach { ev ->
-            val chip = Chip(requireContext()).apply {
-                text = "${ev.title} (${ev.timeRangeLabel})"
-                isCheckable = true
-                isChecked = ev.id == selectedId
-                setOnClickListener { viewModel.selectEvent(ev.id) }
-            }
-            cg.addView(chip)
         }
     }
 

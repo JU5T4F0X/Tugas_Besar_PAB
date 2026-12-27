@@ -199,11 +199,6 @@ class AuthViewModel(
         _formState.update { it.copy(serverError = null) }
     }
 
-    fun continueAsGuest(): UserProfile {
-        _formState.value = LoginFormState()
-        return repository.loginAsGuest()
-    }
-
     fun logout() {
         viewModelScope.launch {
             repository.logout()

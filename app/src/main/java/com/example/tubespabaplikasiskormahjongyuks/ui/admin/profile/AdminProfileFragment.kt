@@ -18,7 +18,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.tubespabaplikasiskormahjongyuks.R
 import com.example.tubespabaplikasiskormahjongyuks.data.model.HkosCalculator
-import com.example.tubespabaplikasiskormahjongyuks.data.model.UiDataMode
 import com.example.tubespabaplikasiskormahjongyuks.databinding.FragmentAdminProfileBinding
 import com.example.tubespabaplikasiskormahjongyuks.ui.admin.AdminMainActivity
 import com.example.tubespabaplikasiskormahjongyuks.ui.admin.AdminUiState
@@ -88,17 +87,6 @@ class AdminProfileFragment : Fragment() {
             }
         }
 
-        binding.cgDataMode.setOnCheckedStateChangeListener { _, checkedIds ->
-            val mode = when (checkedIds.firstOrNull()) {
-                R.id.chipModeLoading -> UiDataMode.LOADING
-                R.id.chipModeError -> UiDataMode.ERROR
-                else -> UiDataMode.NORMAL
-            }
-            if (viewModel.uiState.value.dataMode != mode) {
-                viewModel.setDataMode(mode)
-            }
-        }
-
         binding.btnLogoutProfile.setOnClickListener {
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle("Keluar dari Akun Admin?")
@@ -139,15 +127,6 @@ class AdminProfileFragment : Fragment() {
         binding.tvAvatarInitial.isVisible = !loaded
         binding.btnRemoveAvatar.isVisible = loaded
         binding.btnPickAvatar.text = if (loaded) "Ganti Foto Profil" else "Unggah Foto Profil"
-
-        val modeChipId = when (state.dataMode) {
-            UiDataMode.NORMAL -> R.id.chipModeNormal
-            UiDataMode.LOADING -> R.id.chipModeLoading
-            UiDataMode.ERROR -> R.id.chipModeError
-        }
-        if (binding.cgDataMode.checkedChipId != modeChipId) {
-            binding.cgDataMode.check(modeChipId)
-        }
     }
 
     private fun populateHkosReferenceTable() {
@@ -163,8 +142,8 @@ class AdminProfileFragment : Fragment() {
                 setPadding(padH, padV, padH, padV)
             }
             row.addView(makeTableCell(fanLabel, 1.1f, R.color.ink_dark, bold = false))
-            row.addView(makeTableCell("$discardPts poin", 1.0f, R.color.ink_dark, bold = true))
-            row.addView(makeTableCell("$zimoPts (+${zimoPts * 3})", 1.2f, R.color.jade_deep, bold = true))
+            row.addView(makeTableCell("+$discardPts poin", 1.0f, R.color.ink_dark, bold = true))
+            row.addView(makeTableCell("+$zimoPts poin", 1.2f, R.color.jade_deep, bold = true))
             container.addView(row)
         }
     }

@@ -177,28 +177,42 @@
                     android:id="@+id/btnEventPlayers"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="0dp"
-                    android:layout_height="42dp"
+                    android:layout_height="44dp"
                     android:layout_marginEnd="4dp"
                     android:layout_weight="1"
-                    android:text="Pemain"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:paddingHorizontal="8dp"
+                    android:text="Meja &amp; Pemain"
                     android:textAllCaps="false"
                     android:textColor="@color/jade_deep"
+                    android:textSize="12sp"
                     app:cornerRadius="10dp"
                     app:icon="@drawable/ic_nav_players"
+                    app:iconGravity="textStart"
+                    app:iconPadding="5dp"
+                    app:iconSize="16dp"
                     app:iconTint="@color/jade_deep"
                     app:strokeColor="@color/line_soft" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnEventScoring"
                     android:layout_width="0dp"
-                    android:layout_height="42dp"
+                    android:layout_height="44dp"
                     android:layout_marginStart="4dp"
                     android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:paddingHorizontal="8dp"
                     android:text="Input Skor"
                     android:textAllCaps="false"
+                    android:textSize="12sp"
                     app:backgroundTint="@color/jade"
                     app:cornerRadius="10dp"
-                    app:icon="@drawable/ic_nav_scoring" />
+                    app:icon="@drawable/ic_nav_scoring"
+                    app:iconGravity="textStart"
+                    app:iconPadding="5dp"
+                    app:iconSize="16dp" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

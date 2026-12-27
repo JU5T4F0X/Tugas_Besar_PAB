@@ -1,5 +1,6 @@
 /**
- * Kalkulator resmi poin Mahjong Hong Kong Old Style (HKOS) sesuai tabel PRD FR-08.
+ * Kalkulator poin akumulatif Mahjongyuks (Hong Kong Style - Non-Judi / Tanpa Minus).
+ * Pemenang mendapat poin penuh (Zimo = 1,5x Discard), sedangkan pemain lain tetap 0 (tidak dikurangi).
  * Selaras 100% dengan HkosCalculator di aplikasi Android.
  */
 function discardBasePoints(fan) {
@@ -14,8 +15,8 @@ function discardBasePoints(fan) {
   return 256; // 8-13 Fan (Limit)
 }
 
-function zimoPerLoserPoints(fan) {
-  return discardBasePoints(fan) / 2;
+function zimoTotalPoints(fan) {
+  return (discardBasePoints(fan) * 3) / 2;
 }
 
 /**
@@ -76,26 +77,26 @@ function computeRoundResult({
       discarderId: discId,
       effectiveFan: numericFan,
       pointsDelta: base,
-      loserPaymentEach: base,
+      loserPaymentEach: 0,
       opponentIds: [discId],
     };
   }
 
-  // winType === 'zimo'
+  // winType === 'zimo' (akumulatif: pemenang mendapat poin penuh, lawan tidak dikurangi)
   const opponents = playerIds.filter((id) => id !== winId);
-  const eachPayment = zimoPerLoserPoints(numericFan);
+  const winnerGain = zimoTotalPoints(numericFan);
   return {
     winnerId: winId,
     discarderId: null,
     effectiveFan: numericFan,
-    pointsDelta: eachPayment * opponents.length,
-    loserPaymentEach: eachPayment,
+    pointsDelta: winnerGain,
+    loserPaymentEach: 0,
     opponentIds: opponents,
   };
 }
 
 /**
- * Hitung ulang total_score seluruh pemain di suatu event secara deterministik dari riwayat skor.
+ * Hitung ulang total_score seluruh pemain di suatu event secara akumulatif (tanpa nilai minus).
  */
 function recalculateTotalsMap(players, scoreRows) {
   const totals = new Map();
@@ -107,34 +108,10 @@ function recalculateTotalsMap(players, scoreRows) {
     if (row.win_type === 'draw') continue;
 
     const winnerId = row.winner_player_id ? Number(row.winner_player_id) : null;
-    const discarderId = row.discarder_player_id ? Number(row.discarder_player_id) : null;
     const delta = Number(row.points_delta || 0);
-    const each = Number(row.loser_payment_each || 0);
 
-    if (row.win_type === 'discard') {
-      if (winnerId !== null && totals.has(winnerId)) {
-        totals.set(winnerId, totals.get(winnerId) + delta);
-      }
-      if (discarderId !== null && totals.has(discarderId)) {
-        totals.set(discarderId, totals.get(discarderId) - each);
-      }
-    } else if (row.win_type === 'zimo') {
-      if (winnerId !== null && totals.has(winnerId)) {
-        totals.set(winnerId, totals.get(winnerId) + delta);
-      }
-      let opponentIds = [];
-      if (row.opponent_ids_json) {
-        try {
-          opponentIds = JSON.parse(row.opponent_ids_json).map(Number);
-        } catch (_) {
-          opponentIds = [];
-        }
-      }
-      for (const oppId of opponentIds) {
-        if (totals.has(oppId)) {
-          totals.set(oppId, totals.get(oppId) - each);
-        }
-      }
+    if (winnerId !== null && totals.has(winnerId) && delta > 0) {
+      totals.set(winnerId, totals.get(winnerId) + delta);
     }
   }
 
@@ -143,7 +120,7 @@ function recalculateTotalsMap(players, scoreRows) {
 
 module.exports = {
   discardBasePoints,
-  zimoPerLoserPoints,
+  zimoTotalPoints,
   computeRoundResult,
   recalculateTotalsMap,
 };
