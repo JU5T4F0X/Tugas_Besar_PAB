@@ -80,10 +80,6 @@ async function addPlayerToEvent(req, res, next) {
       return sendError(res, 'Event tidak ditemukan.', 404);
     }
 
-    if (tableNumber > Number(events[0].total_tables || 1)) {
-      await pool.query('UPDATE events SET total_tables = ? WHERE id = ?', [tableNumber, eventId]);
-    }
-
     const [seatTaken] = await pool.query(
       'SELECT player_name FROM players WHERE event_id = ? AND table_number = ? AND seat_wind = ? LIMIT 1',
       [eventId, tableNumber, seatWind]
@@ -106,6 +102,10 @@ async function addPlayerToEvent(req, res, next) {
         `Pemain bernama ${playerName} sudah terdaftar pada Meja ${nameTaken[0].table_number}.`,
         409
       );
+    }
+
+    if (tableNumber > Number(events[0].total_tables || 1)) {
+      await pool.query('UPDATE events SET total_tables = ? WHERE id = ?', [tableNumber, eventId]);
     }
 
     const [result] = await pool.query(

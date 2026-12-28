@@ -104,7 +104,7 @@ class AdminHomeFragment : Fragment() {
                 binding.stateView.cardLoading.isVisible = true
                 binding.stateView.cardError.isVisible = false
                 binding.stateView.cardEmpty.isVisible = false
-                binding.stateView.tvLoadingTitle.text = "Memuat ringkasan turnamen dan skor meja..."
+                binding.stateView.tvLoadingTitle.text = "Memuat ringkasan jadwal dan skor meja..."
             }
             UiDataMode.ERROR -> {
                 binding.layoutNormalContent.isVisible = false

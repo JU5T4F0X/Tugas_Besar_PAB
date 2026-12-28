@@ -21,3 +21,6 @@ backend/uploads/avatars/*
 !backend/uploads/avatars/.gitkeep
 backend/uploads/banners/*
 !backend/uploads/banners/.gitkeep
+
+# Automated Testing (lokal, tidak masuk repositori)
+automated_testing/

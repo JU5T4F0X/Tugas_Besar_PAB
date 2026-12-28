@@ -101,13 +101,13 @@ class UserEventDetailActivity : AppCompatActivity() {
                     binding.stateView.cardLoading.isVisible = true
                     binding.stateView.cardError.isVisible = false
                     binding.stateView.cardEmpty.isVisible = false
-                    binding.stateView.tvLoadingTitle.text = "Memuat detail turnamen dan skor ronde..."
+                    binding.stateView.tvLoadingTitle.text = "Memuat detail jadwal dan skor ronde..."
                 }
                 UiDataMode.ERROR -> {
                     binding.stateView.cardLoading.isVisible = false
                     binding.stateView.cardError.isVisible = true
                     binding.stateView.cardEmpty.isVisible = false
-                    binding.stateView.tvErrorTitle.text = "Gagal Memuat Detail Turnamen"
+                    binding.stateView.tvErrorTitle.text = "Gagal Memuat Detail Jadwal"
                     binding.stateView.tvErrorDesc.text = "Data skor dan papan peringkat belum dapat diambil."
                 }
                 UiDataMode.NORMAL -> {
@@ -115,7 +115,7 @@ class UserEventDetailActivity : AppCompatActivity() {
                     binding.stateView.cardError.isVisible = false
                     binding.stateView.cardEmpty.isVisible = true
                     binding.stateView.tvEmptyTitle.text = "Event Tidak Ditemukan"
-                    binding.stateView.tvEmptyDesc.text = "Jadwal turnamen yang dipilih sudah tidak tersedia."
+                    binding.stateView.tvEmptyDesc.text = "Jadwal yang dipilih sudah tidak tersedia."
                     binding.stateView.btnEmptyAction.isVisible = true
                     binding.stateView.btnEmptyAction.text = "Kembali"
                     binding.stateView.btnEmptyAction.setOnClickListener { finish() }
@@ -174,7 +174,7 @@ class UserEventDetailActivity : AppCompatActivity() {
                 binding.stateView.cardLoading.isVisible = false
                 binding.stateView.cardError.isVisible = true
                 binding.stateView.cardEmpty.isVisible = false
-                binding.stateView.tvErrorTitle.text = "Gagal Memuat Detail Turnamen"
+                binding.stateView.tvErrorTitle.text = "Gagal Memuat Detail Jadwal"
                 binding.stateView.tvErrorDesc.text = "Data skor dan papan peringkat belum dapat diambil."
             }
             UiDataMode.NORMAL -> {
@@ -213,7 +213,7 @@ class UserEventDetailActivity : AppCompatActivity() {
             binding.stateView.tvEmptyTitle.text =
                 if (searching) "Pemain Tidak Ditemukan" else "Belum Ada Klasemen Pemain"
             binding.stateView.tvEmptyDesc.text =
-                if (searching) "Tidak ditemukan pemain dengan nama \"$query\" pada turnamen ini."
+                if (searching) "Tidak ditemukan pemain dengan nama \"$query\" pada jadwal ini."
                 else "Panitia belum mendaftarkan peserta ke dalam meja pertandingan."
             binding.stateView.btnEmptyAction.isVisible = searching
             binding.stateView.btnEmptyAction.text = "Hapus Pencarian"

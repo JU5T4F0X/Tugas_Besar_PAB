@@ -89,7 +89,7 @@ class UserEventsFragment : Fragment() {
     private fun render(state: UserUiState) {
         val user = state.currentUser
         binding.tvUserGreetingName.text = user?.name ?: "Pemain Mahjongyuks"
-        binding.tvUserRoleSubtitle.text = "Jadwal & Hasil Turnamen Hong Kong Style"
+        binding.tvUserRoleSubtitle.text = "Jadwal & Hasil Hong Kong Style"
         binding.tvUserRoleBadge.text = "Member"
 
         binding.chipUserAll.text = "Semua (${state.events.size})"
@@ -107,7 +107,7 @@ class UserEventsFragment : Fragment() {
                 binding.stateView.cardLoading.isVisible = true
                 binding.stateView.cardError.isVisible = false
                 binding.stateView.cardEmpty.isVisible = false
-                binding.stateView.tvLoadingTitle.text = "Memuat jadwal turnamen Mahjongyuks..."
+                binding.stateView.tvLoadingTitle.text = "Memuat jadwal permainan Mahjongyuks..."
             }
             UiDataMode.ERROR -> {
                 binding.rvUserEvents.isVisible = false
@@ -133,7 +133,7 @@ class UserEventsFragment : Fragment() {
                     binding.stateView.tvEmptyTitle.text =
                         if (hasFilter) "Event Tidak Ditemukan" else "Belum Ada Jadwal Event"
                     binding.stateView.tvEmptyDesc.text =
-                        if (hasFilter) "Tidak ada turnamen yang cocok dengan kata kunci atau filter status saat ini."
+                        if (hasFilter) "Tidak ada jadwal yang cocok dengan kata kunci atau filter status saat ini."
                         else "Panitia belum mempublikasikan jadwal pertandingan baru."
                     binding.stateView.btnEmptyAction.isVisible = hasFilter
                     binding.stateView.btnEmptyAction.text = "Reset Pencarian"

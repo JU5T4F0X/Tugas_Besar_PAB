@@ -64,7 +64,7 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Ruang Kendali Turnamen HKOS"
+                        android:text="Ruang Kendali Jadwal &amp; Skor"
                         android:textColor="@color/jade_on_header"
                         android:textSize="12sp" />
                 </LinearLayout>
